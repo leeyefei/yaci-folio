@@ -7,6 +7,7 @@ import { burst } from "../lib/burst";
 import { diffSpelling } from "../lib/diff";
 import { cue } from "../lib/sound";
 import { go } from "../lib/router";
+import { noteRound, showSponsor } from "../lib/sponsor";
 import { accepts, spellingsOf } from "../lib/spelling";
 import { gap, normalize } from "../lib/text";
 import { clampSpellInput } from "../lib/typing";
@@ -508,7 +509,13 @@ function Summary({ session }: { session: ActiveSession }) {
   const atlas = useAtlas();
   useEffect(() => {
     if (store.get().settings.sfx) void cue("complete");
-  }, []);
+    // Count this round once it has actually landed, then let the prompt rise a beat later
+    // so the celebration animation and its chime finish first.
+    const t = window.setTimeout(() => {
+      if (noteRound(session.id)) showSponsor();
+    }, 1800);
+    return () => window.clearTimeout(t);
+  }, [session.id]);
   const stats = sessionStats(session);
   const words = [...new Set(session.steps.map((s) => s.id))].map((id) => atlas.byId.get(id)!).filter(Boolean);
   const wrong = words.filter((w) => session.graded[w.id] === Rating.Again);

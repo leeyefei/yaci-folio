@@ -13,6 +13,8 @@ import { AmbienceController, AmbiencePicker } from "./ui/Ambience";
 import { Logo } from "./ui/Logo";
 import { Palette } from "./ui/Palette";
 import { Sheet } from "./ui/Sheet";
+import { Sponsor } from "./ui/Sponsor";
+import { hideSponsor, roundsDone, showSponsor, useSponsorOpen } from "./lib/sponsor";
 import { shouldShowSplash } from "./ui/splashState";
 import { Toasts } from "./ui/Toast";
 
@@ -99,6 +101,11 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
   const theme = useStore((s) => s.settings.theme);
   const [palette, setPalette] = useState(false);
   const [splash, setSplash] = useState(shouldShowSplash);
+  const sponsorOpen = useSponsorOpen();
+  const [rounds, setRounds] = useState(roundsDone);
+  useEffect(() => {
+    if (sponsorOpen) setRounds(roundsDone());
+  }, [sponsorOpen]);
   const focus = route.page === "learn";
 
   useEffect(() => {
@@ -180,7 +187,10 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
               <a href={REPO_URL} target="_blank" rel="noreferrer">
                 GitHub
               </a>{" "}
-              · <a href="#/about">关于</a>
+              · <a href="#/about">关于</a> ·{" "}
+              <button type="button" className="footer-sponsor" onClick={() => showSponsor()}>
+                赞助支持
+              </button>
             </p>
           </div>
           <div className="footer-studio">
@@ -227,6 +237,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
       )}
       <Toasts />
       <AmbienceController />
+      <Sponsor open={sponsorOpen} rounds={rounds} onClose={hideSponsor} />
     </div>
   );
 }
