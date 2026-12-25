@@ -1,4 +1,4 @@
-# 雅词 Folio 1.0.2 · 桌面版安装说明
+# 雅词 Folio 1.0.3 · 桌面版安装说明
 
 算法狮教育 · [www.algolion.cn](https://www.algolion.cn) · 项目主页 [github.com/leeyefei/yaci-folio](https://github.com/leeyefei/yaci-folio)
 
@@ -10,7 +10,7 @@
 
 ## 一、macOS（Apple 芯片 M1/M2/M3/M4）
 
-**文件**：`雅词Folio-1.0.2-mac.dmg`（961MB，arm64）
+**文件**：`雅词Folio-1.0.3-mac.dmg`（961MB，arm64）
 
 1. 双击 dmg，弹出窗口里把 **雅词Folio** 拖到左边的 **Applications** 文件夹。
 2. 打开「启动台」或「应用程序」，双击 **雅词Folio**。
@@ -31,7 +31,7 @@
 
 ## 二、Windows 10 / 11（64 位）
 
-**文件**：`雅词Folio-1.0.2-win-x64.zip`（955MB）
+**文件**：`雅词Folio-1.0.3-win-x64.zip`（955MB）
 
 1. **先解压**到硬盘任意位置（例如 `D:\雅词Folio`）。不要在压缩包里直接双击。
 2. 进文件夹，双击 **雅词Folio.exe**，首次启动约 3–5 秒。
