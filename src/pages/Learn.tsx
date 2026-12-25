@@ -9,7 +9,7 @@ import { buildExtended } from "../lib/extended";
 import { cue } from "../lib/sound";
 import { go } from "../lib/router";
 import { noteRound, showSponsor } from "../lib/sponsor";
-import { currentLoop, LOOP_STAGES, loopClearedCount, loopDone, nextStage, startLoop } from "../lib/dailyLoop";
+import { currentLoop, LOOP_STAGES, loopClearedCount, loopDone, nextStage, stagesFor, startLoop } from "../lib/dailyLoop";
 import { accepts, acceptsSentence, spellingsOf } from "../lib/spelling";
 import { gap, normalize } from "../lib/text";
 import { clampSpellInput, clean, same } from "../lib/typing";
@@ -758,7 +758,7 @@ function Summary({ session }: { session: ActiveSession }) {
   const [countdown, setCountdown] = useState(3);
   useEffect(() => {
     // 学完不是结束：把今天的词登记进五关，几秒后自动进入第一关。
-    store.progress((p) => startLoop(p, session.newIds.length ? session.newIds : session.reviewIds));
+    store.progress((p) => startLoop(p, session.newIds.length ? session.newIds : session.reviewIds, stagesFor(atlas)));
     const tick = window.setInterval(() => setCountdown((c) => (c > 0 ? c - 1 : 0)), 1000);
     const jump = window.setTimeout(() => {
       // 赞助提示弹出来时先把舞台让给它，别在弹窗底下换页。

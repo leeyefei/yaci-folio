@@ -3,7 +3,6 @@ import { MEDIA } from "./types";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const ATLAS_BASE = (import.meta.env.VITE_ATLAS_BASE_URL || `${BASE}/atlas`).replace(/\/$/, "");
-const url = (p: string) => `${ATLAS_BASE}/${p}`;
 
 function indexByWord(words: WordRef[]) {
   const map = new Map<string, WordRef>();
@@ -26,7 +25,10 @@ interface IndexFile {
   words: IndexRow[];
 }
 
-export async function loadOpenAtlas(): Promise<Atlas> {
+/** 加载一本词书（默认雅思图鉴，其余词书传入 public/books 下的目录）。 */
+export async function loadOpenAtlas(atlasBase: string = ATLAS_BASE): Promise<Atlas> {
+  const root = atlasBase.replace(/\/$/, "");
+  const url = (p: string) => `${root}/${p}`;
   const res = await fetch(url("index.json"));
   if (!res.ok) throw new Error(`词库索引加载失败（${res.status}）`);
   const idx = (await res.json()) as IndexFile;

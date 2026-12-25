@@ -1,7 +1,7 @@
 {
   "name": "yaci-folio",
   "productName": "雅词Folio",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "description": "雅词 Folio — 一词一画的雅思词图鉴，五关全过才算今天学完。",
   "main": "main.cjs",
   "private": true,

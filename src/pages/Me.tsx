@@ -1,5 +1,6 @@
 import { Download, FileSpreadsheet, RotateCcw, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BOOKS, DEFAULT_BOOK, bookById } from "../atlas/books";
 import { useAtlas } from "../atlas/context";
 import { busyWindow, curveHeadline, leakWords, paceTrend, retentionCurve, stabilityBuckets } from "../lib/insight";
 import { go } from "../lib/router";
@@ -304,6 +305,32 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
               }
             }}
           />
+          <Field
+            label="词书"
+            hint="换词书会切换整套图鉴与学习记录，各自独立；课本词书没有例句，所以只走「测验 · 打字 · 听写」三关。"
+          >
+            <div className="segmented book-seg">
+              {BOOKS.map((b) => (
+                <button
+                  key={b.id}
+                  className={(settings.book ?? DEFAULT_BOOK) === b.id ? "is-on" : ""}
+                  onClick={() => {
+                    if ((settings.book ?? DEFAULT_BOOK) === b.id) return;
+                    set({ book: b.id, startLevel: 0 });
+                    toast(`已切换到 ${b.short}词书`);
+                  }}
+                  title={b.note}
+                >
+                  {b.short}
+                </button>
+              ))}
+            </div>
+            <p className="muted book-note">
+              当前：<b>{bookById(settings.book).label}</b>
+              <br />
+              {bookById(settings.book).note}
+            </p>
+          </Field>
           {privateAvailable && (
             <Field label="词库" hint="私人词库只在本机开发服务器中可用，不会被打包发布。">
               <div className="segmented">

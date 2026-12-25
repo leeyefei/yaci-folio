@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clearStage, currentLoop, LOOP_STAGE_KEYS, loopClearedCount, loopDone, nextStage, startLoop } from "./dailyLoop";
+import { BOOK_STAGE_KEYS, clearStage, currentLoop, LOOP_STAGE_KEYS, loopClearedCount, loopDone, loopStages, nextStage, stagesFor, startLoop } from "./dailyLoop";
 import { dayKey, emptyProgress } from "../store/store";
 
 test("登记今天的五关，跨天自动作废", () => {
@@ -43,4 +43,23 @@ test("同一天再次登记会合并词表，不重置进度", () => {
   p = startLoop(p, ["b", "a"]);
   assert.deepEqual(currentLoop(p)!.words, ["a", "b"]);
   assert.equal(loopClearedCount(currentLoop(p)), 1);
+});
+
+test("没有例句的课本词书只走三关", () => {
+  const stages = stagesFor({ examples: 0 });
+  assert.deepEqual(stages, BOOK_STAGE_KEYS);
+  let p = startLoop(emptyProgress("t"), ["unit", "book"], stages);
+  assert.deepEqual(loopStages(currentLoop(p)), ["quiz", "typing", "listen"]);
+  for (const k of stages) {
+    assert.equal(nextStage(currentLoop(p)), k);
+    p = clearStage(p, k, 0.9);
+  }
+  assert.equal(loopDone(currentLoop(p)), true);
+  assert.equal(nextStage(currentLoop(p)), null);
+});
+
+test("有例句的图鉴仍是五关，且不会被 listen 污染", () => {
+  assert.equal(stagesFor({ examples: 29192 }).includes("listen"), false);
+  const p = startLoop(emptyProgress("t"), ["library"]);
+  assert.equal(loopStages(currentLoop(p)).length, 5);
 });

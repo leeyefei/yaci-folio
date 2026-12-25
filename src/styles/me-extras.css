@@ -781,3 +781,17 @@
     gap: 14px;
   }
 }
+
+/* 词书切换：四本词书并排，窄屏自动换行 */
+.book-seg {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.book-seg button {
+  min-width: 74px;
+}
+.book-note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+}

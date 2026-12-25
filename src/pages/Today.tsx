@@ -6,7 +6,7 @@ import { cue } from "../lib/sound";
 import { hashSeed } from "../lib/text";
 import { examPlan, tomorrowLoad } from "../lib/insight";
 import { buildSession, masteredCount, todayPlan } from "../store/session";
-import { currentLoop, LOOP_STAGES, LOOP_STAGE_KEYS, loopClearedCount, loopDone, nextStage } from "../lib/dailyLoop";
+import { currentLoop, loopClearedCount, loopDone, loopStages, nextStage, stageMeta } from "../lib/dailyLoop";
 import { isMastered } from "../store/srs";
 import { dayKey, store, useStore } from "../store/store";
 import { Highlight, Pronounce } from "../ui/EntryView";
@@ -174,7 +174,9 @@ export function Today({ paused = false }: { paused?: boolean }) {
                   </>
                 )}
               </h2>
-              <p className="journey-lede">约 {plan.minutes} 分钟。先温故，再知新，最后连过五关。</p>
+              <p className="journey-lede">
+                约 {plan.minutes} 分钟。先温故，再知新，最后连过{loop ? loopStages(loop).length : 5}关。
+              </p>
             </>
           ) : (
             <>
@@ -194,7 +196,8 @@ export function Today({ paused = false }: { paused?: boolean }) {
           <div className="journey-actions">
             {loopOpen ? (
               <button className="btn btn-primary btn-xl" onClick={() => go({ page: "loop" })}>
-                继续第 {LOOP_STAGE_KEYS.indexOf(nextStage(loop) ?? "quiz") + 1} 关 · {LOOP_STAGES.find((x) => x.k === nextStage(loop))?.name} <ArrowRight size={20} />
+                继续第 {loopStages(loop).indexOf(nextStage(loop) ?? "quiz") + 1} 关 ·{" "}
+                {nextStage(loop) ? stageMeta(nextStage(loop)!).name : ""} <ArrowRight size={20} />
               </button>
             ) : active || total > 0 ? (
               <button className="btn btn-primary btn-xl" onClick={() => start()}>
@@ -230,18 +233,21 @@ export function Today({ paused = false }: { paused?: boolean }) {
       </section>
 
       {loop && (
-        <section className={`loop-strip ${loopIsDone ? "is-done" : ""}`} aria-label="今日五关进度">
+        <section className={`loop-strip ${loopIsDone ? "is-done" : ""}`} aria-label="今日闭环进度">
           <p className="eyebrow">
-            今日五关 · {loopClearedCount(loop)}/{LOOP_STAGE_KEYS.length}
+            今日{loopStages(loop).length}关 · {loopClearedCount(loop)}/{loopStages(loop).length}
             {loopIsDone ? " · 已完成" : ""}
           </p>
           <ol>
-            {LOOP_STAGES.map((st, i) => (
-              <li key={st.k} className={`${loop.cleared[st.k] ? "is-done" : ""} ${!loop.cleared[st.k] && nextStage(loop) === st.k ? "is-now" : ""}`}>
-                <span>{loop.cleared[st.k] ? "✓" : i + 1}</span>
+            {loopStages(loop).map((k, i) => {
+              const st = stageMeta(k);
+              return (
+              <li key={k} className={`${loop.cleared[k] ? "is-done" : ""} ${!loop.cleared[k] && nextStage(loop) === k ? "is-now" : ""}`}>
+                <span>{loop.cleared[k] ? "✓" : i + 1}</span>
                 {st.name}
               </li>
-            ))}
+              );
+            })}
           </ol>
         </section>
       )}

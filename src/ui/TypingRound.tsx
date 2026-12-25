@@ -11,7 +11,7 @@ import { store, useStore } from "../store/store";
 import { AmbiencePicker } from "./Ambience";
 import { Illustration } from "./Illustration";
 
-export type TypingMode = "word" | "sentence" | "dictation";
+export type TypingMode = "word" | "sentence" | "dictation" | "listen";
 
 export interface TypingResult {
   wpm: number;
@@ -62,8 +62,10 @@ export function TypingRound({
   const noteTimer = useRef<number | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const e = entries[i];
-  const target = mode === "word" ? e.w : e.ex[0].en;
-  const fits = (typed: string) => (mode === "word" ? accepts(typed, target) : acceptsSentence(typed, target));
+  /** listen 是"听发音写单词"，答案就是这个单词本身。 */
+  const byWord = mode === "word" || mode === "listen";
+  const target = byWord ? e.w : (e.ex[0]?.en ?? e.w);
+  const fits = (typed: string) => (byWord ? accepts(typed, target) : acceptsSentence(typed, target));
 
   useEffect(() => {
     setValue("");
@@ -78,6 +80,16 @@ export function TypingRound({
     if (mode === "word") {
       setReading(false);
       if (settings.autoplay) void play(atlas.audio(e, settings.accent), e.w, settings.accent);
+    } else if (mode === "listen") {
+      // 听写单词：先放发音，放完再打；最长等 8 秒，免得设备没声音时卡住
+      setReading(true);
+      const done = () => {
+        if (mine !== readToken.current) return;
+        setReading(false);
+        requestAnimationFrame(() => input.current?.focus());
+      };
+      window.setTimeout(done, 8000);
+      void play(atlas.audio(e, settings.accent), e.w, settings.accent).then(done, done);
     } else {
       setReading(true);
       const done = () => {
@@ -189,7 +201,11 @@ export function TypingRound({
       setReading(false);
       requestAnimationFrame(() => input.current?.focus());
     };
-    void play(atlas.audio(e, "ex"), e.ex[0].en, settings.accent).then(done, done);
+    if (mode === "listen") {
+      void play(atlas.audio(e, settings.accent), e.w, settings.accent).then(done, done);
+      return;
+    }
+    void play(atlas.audio(e, "ex"), e.ex[0]?.en ?? e.w, settings.accent).then(done, done);
   };
 
   /** 不想听、或者设备没声音：直接开始打。 */
@@ -293,9 +309,9 @@ export function TypingRound({
             </p>
           </div>
         )}
-        {mode !== "word" && (
+        {mode === "listen" && (
           <p className="typing-zh">
-            <span>{e.ex[0].zh}</span>
+            <span>♪ 只听发音，把这个词写出来</span>
             <button
               className="link"
               onMouseDown={(ev) => ev.preventDefault()}
@@ -308,11 +324,26 @@ export function TypingRound({
             </button>
           </p>
         )}
-        <p className={`typing-text ${mode === "word" ? "is-word" : ""} ${(mode === "dictation" || hideTarget) && !revealed ? "is-hidden" : ""}`} lang="en" aria-hidden="true">
+        {(mode === "sentence" || mode === "dictation") && (
+          <p className="typing-zh">
+            <span>{e.ex[0]?.zh ?? ""}</span>
+            <button
+              className="link"
+              onMouseDown={(ev) => ev.preventDefault()}
+              onClick={(ev) => {
+                ev.stopPropagation();
+                replayAudio();
+              }}
+            >
+              ▶ 再听一遍
+            </button>
+          </p>
+        )}
+        <p className={`typing-text ${mode === "word" ? "is-word" : ""} ${(mode === "dictation" || mode === "listen" || hideTarget) && !revealed ? "is-hidden" : ""}`} lang="en" aria-hidden="true">
           {chars.map((ch, k) => {
             const t = typed[k];
             const cls = t === undefined ? (k === typed.length ? "is-caret" : "") : same(t, ch) ? "is-ok" : "is-bad";
-            const masked = (mode === "dictation" || hideTarget) && !revealed && t === undefined;
+            const masked = (mode === "dictation" || mode === "listen" || hideTarget) && !revealed && t === undefined;
             const show = masked ? (ch === " " ? " " : /[A-Za-z]/.test(ch) ? "·" : ch) : ch;
             return (
               <span key={k} className={cls}>
@@ -373,10 +404,11 @@ export function TypingRound({
         <p className="muted typing-help">
           {reading ? (
             <>
-              正在朗读{
-                mode === "dictation" ? "这一句" : "例句"
-              }
-              ……读完自动开始打。
+              {mode === "listen" ? "正在播放发音……放完就开始写。" : (
+                <>
+                  正在朗读{mode === "dictation" ? "这一句" : "例句"}……读完自动开始打。
+                </>
+              )}
               <button
                 className="link"
                 onMouseDown={(ev) => ev.preventDefault()}
@@ -406,7 +438,9 @@ export function TypingRound({
             <>
               {mode === "dictation"
                 ? "听不清可以点「再听一遍」，或按 Tab 重放。"
-                : "先听一遍例句，读完再照着打；忘了可以点「再听一遍」。"}
+                : mode === "listen"
+                  ? "听发音写单词；没听清点「再听一遍」，或按 Tab 重放。"
+                  : "先听一遍例句，读完再照着打；忘了可以点「再听一遍」。"}
               <button
                 className="link"
                 onMouseDown={(ev) => ev.preventDefault()}

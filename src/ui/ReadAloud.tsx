@@ -78,6 +78,8 @@ export function ReadAloud({
   const noiseFloor = useRef(0);
   const startedAt = useRef(0);
   const stopping = useRef(false);
+  /** 这个词是不是已经自动开过麦（一次进场只自动一次，避免失败后反复弹权限）。 */
+  const autoArmed = useRef(false);
 
   const clearTimers = () => {
     if (meter.current) window.cancelAnimationFrame(meter.current);
@@ -123,6 +125,7 @@ export function ReadAloud({
 
   useEffect(() => {
     teardown();
+    autoArmed.current = false;
     setPhase("idle");
     setReason("");
     setHeard("");
@@ -327,6 +330,21 @@ export function ReadAloud({
     onScore?.(res.score, res.heard || text);
   };
 
+  /**
+   * 进到朗读关、以及每换一个词，都自己开始收音——不用再点麦克风。
+   * 权限已经给过时是静默的；第一次进页面浏览器/系统会弹一次授权，
+   * 拒了就走 blocked，按钮仍在，点它可重试。
+   */
+  useEffect(() => {
+    if (autoArmed.current || engine !== "local") return;
+    autoArmed.current = true;
+    const t = window.setTimeout(() => {
+      void start();
+    }, 520);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entry.id, engine]);
+
   /* ---------------- 交互 ---------------- */
 
   const primary = () => {
@@ -357,7 +375,7 @@ export function ReadAloud({
       ? "点一下麦克风录音，读完回放自己判断"
       : asr === "failed"
         ? "本机识别引擎不可用，可以点麦克风用回放自评"
-        : "点一下麦克风，把这个词读出来";
+        : "麦克风没打开，点一下开始收音";
 
   return (
     <section className="loop-stage read-stage">

@@ -1,6 +1,7 @@
 import { BookOpen, ChevronLeft, ChevronRight, Compass, Github, Keyboard, Moon, Search, Sun, User } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { AtlasContext, useAtlas, useEntry } from "./atlas/context";
+import { bookById } from "./atlas/books";
 import { loadOpenAtlas, loadPrivateAtlas } from "./atlas/data";
 import type { Atlas } from "./atlas/types";
 import { REPO_URL } from "./config";
@@ -52,17 +53,25 @@ export default function App() {
   const [priv, setPriv] = useState<Atlas | null>(null);
   const [error, setError] = useState<string | null>(null);
   const dataset = useStore((s) => s.settings.dataset);
+  const book = useStore((s) => s.settings.book);
   useTheme();
 
   useEffect(() => {
-    loadOpenAtlas().then(
+    let live = true;
+    const meta = bookById(book);
+    setError(null);
+    loadOpenAtlas(meta.base).then(
       (a) => {
+        if (!live) return;
         setOpen(a);
         if (import.meta.env.DEV) loadPrivateAtlas(a).then(setPriv, () => null);
       },
-      (e: Error) => setError(e.message),
+      (e: Error) => live && setError(e.message),
     );
-  }, []);
+    return () => {
+      live = false;
+    };
+  }, [book]);
 
   useEffect(() => {
     const next = dataset === "private" && priv ? priv : open;

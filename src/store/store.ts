@@ -34,14 +34,14 @@ export interface DayStat {
 
 export interface TypingRound {
   at: number;
-  mode: "word" | "sentence" | "dictation";
+  mode: "word" | "sentence" | "dictation" | "listen";
   items: number;
   wpm: number;
   accuracy: number;
 }
 
 /** 今日闭环的五个关卡，顺序即推进顺序。 */
-export type LoopStage = "quiz" | "cloze" | "typing" | "sentence" | "dictation";
+export type LoopStage = "quiz" | "cloze" | "typing" | "sentence" | "dictation" | "listen";
 
 export interface DailyLoop {
   /** 本地日期 YYYY-MM-DD，跨天自动重置。 */
@@ -52,6 +52,11 @@ export interface DailyLoop {
   cleared: Partial<Record<LoopStage, number>>;
   /** 每关的首次正确率 0..1，用于反馈，不参与过关判定。 */
   scores?: Partial<Record<LoopStage, number>>;
+  /**
+   * 这一轮要过的关卡。雅思图鉴是五关；没有例句的词书（小学/初中/高中课本）
+   * 只有「测验 → 打字 → 听写」，所以关卡表随词书走，缺省即五关。
+   */
+  stages?: LoopStage[];
 }
 
 export interface RevLogEntry {
@@ -132,6 +137,8 @@ export interface Settings {
   ambience: "off" | "stars" | "rain" | "sea" | "forest" | "fire" | "voyage" | "cafe";
   ambienceVolume: number;
   splash: boolean;
+  /** 当前词书 id，见 src/atlas/books.ts；缺省为雅思图鉴。 */
+  book?: string;
   /** Optional exam goal: a date and the CEFR band the learner is aiming at. */
   exam?: ExamGoal;
 }
@@ -273,7 +280,7 @@ export function sanitizeProgress(v: unknown, datasetId: string): Progress {
     out.typing = v.typing
       .filter(
         (t): t is TypingRound =>
-          isObj(t) && num(t.at, 0) && ["word", "sentence", "dictation"].includes(t.mode as string) && num(t.items, 0) && num(t.wpm, 0, 400) && num(t.accuracy, 0, 100),
+          isObj(t) && num(t.at, 0) && ["word", "sentence", "dictation", "listen"].includes(t.mode as string) && num(t.items, 0) && num(t.wpm, 0, 400) && num(t.accuracy, 0, 100),
       )
       .slice(-500);
   const s = v.session;
@@ -288,21 +295,25 @@ export function sanitizeProgress(v: unknown, datasetId: string): Progress {
     isObj(lp.cleared)
   ) {
     const cleared: DailyLoop["cleared"] = {};
-    for (const k of ["quiz", "cloze", "typing", "sentence", "dictation"] as LoopStage[]) {
+    for (const k of ["quiz", "cloze", "typing", "sentence", "dictation", "listen"] as LoopStage[]) {
       const at = lp.cleared[k];
       if (num(at, 0)) cleared[k] = at as number;
     }
     const scores: DailyLoop["scores"] = {};
     if (isObj(lp.scores))
-      for (const k of ["quiz", "cloze", "typing", "sentence", "dictation"] as LoopStage[]) {
+      for (const k of ["quiz", "cloze", "typing", "sentence", "dictation", "listen"] as LoopStage[]) {
         const sc = lp.scores[k];
         if (num(sc, 0, 1)) scores[k] = sc as number;
       }
+    const stages = Array.isArray(lp.stages)
+      ? (lp.stages.filter((k): k is LoopStage => ["quiz", "cloze", "typing", "sentence", "dictation", "listen"].includes(k as string)))
+      : [];
     out.loop = {
       day: lp.day,
       words: (lp.words as unknown[]).filter((x): x is string => typeof x === "string").slice(0, 60),
       cleared,
       scores,
+      ...(stages.length >= 2 ? { stages } : {}),
     };
   }
   return out;
@@ -321,6 +332,7 @@ export function sanitizeSettings(v: unknown): Settings {
   if (num(v.startLevel, 0, 5)) s.startLevel = Math.round(v.startLevel as number);
   if (typeof v.onboarded === "boolean") s.onboarded = v.onboarded;
   if (v.dataset === "open" || v.dataset === "private") s.dataset = v.dataset;
+  if (typeof v.book === "string" && v.book) s.book = v.book;
   if (["off", "stars", "rain", "sea", "forest", "fire", "voyage", "cafe"].includes(v.ambience as string)) s.ambience = v.ambience as Settings["ambience"];
   if (num(v.ambienceVolume, 0, 1)) s.ambienceVolume = v.ambienceVolume as number;
   if (typeof v.splash === "boolean") s.splash = v.splash;

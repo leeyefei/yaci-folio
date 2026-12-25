@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { prefetch, useAtlas } from "../atlas/context";
 import type { Entry } from "../atlas/types";
 import { play, stopAudio } from "../lib/audio";
-import { clearStage, currentLoop, LOOP_STAGES, LOOP_STAGE_KEYS, loopClearedCount, loopDone, nextStage } from "../lib/dailyLoop";
+import { clearStage, currentLoop, loopClearedCount, loopDone, loopStages, nextStage, stageMeta } from "../lib/dailyLoop";
 import { go } from "../lib/router";
 import { cue } from "../lib/sound";
 import { accepts } from "../lib/spelling";
@@ -74,8 +74,9 @@ export function Loop() {
     );
   }
 
-  const stage = nextStage(loop) ?? "quiz";
-  const index = LOOP_STAGE_KEYS.indexOf(stage);
+  const stages = loopStages(loop);
+  const stage = nextStage(loop) ?? stages[0] ?? "quiz";
+  const index = stages.indexOf(stage);
 
   return (
     <div className={`page loop loop-mode-${stage}`}>
@@ -83,37 +84,40 @@ export function Loop() {
         <button className="btn btn-ghost" onClick={() => go({ page: "today" })}>
           稍后再来
         </button>
-        <ol className="loop-steps" aria-label="今日五关">
-          {LOOP_STAGES.map((s, i) => (
-            <li
-              key={s.k}
-              className={`${loop.cleared[s.k] ? "is-done" : ""} ${i === index ? "is-now" : ""}`}
-              title={`${s.name}：${s.desc}`}
-            >
-              <span>{i + 1}</span>
-              <b>{s.name}</b>
-              {loop.cleared[s.k] && <Check className="tick" size={12} aria-hidden="true" />}
-            </li>
-          ))}
+        <ol className="loop-steps" aria-label={`今日${stages.length}关`}>
+          {stages.map((k, i) => {
+            const s = stageMeta(k);
+            return (
+              <li
+                key={k}
+                className={`${loop.cleared[k] ? "is-done" : ""} ${i === index ? "is-now" : ""}`}
+                title={`${s.name}：${s.desc}`}
+              >
+                <span>{i + 1}</span>
+                <b>{s.name}</b>
+                {loop.cleared[k] && <Check className="tick" size={12} aria-hidden="true" />}
+              </li>
+            );
+          })}
         </ol>
         <span className="loop-count">
-          {loopClearedCount(loop)}/{LOOP_STAGE_KEYS.length}
+          {loopClearedCount(loop)}/{stages.length}
         </span>
       </header>
 
       {flash && (
         <div className="loop-flash" role="status">
           <span>过关</span>
-          <b>{LOOP_STAGES.find((s) => s.k === flash.stage)?.name}</b>
+          <b>{stageMeta(flash.stage).name}</b>
         </div>
       )}
 
       {stage === "quiz" && <QuizStage entries={entries} wordCount={loop.words.length} onDone={(sc) => finishStage("quiz", sc)} />}
       {stage === "cloze" && <ClozeStage entries={entries} onDone={(sc) => finishStage("cloze", sc)} />}
-      {(stage === "typing" || stage === "sentence" || stage === "dictation") && (
+      {(stage === "typing" || stage === "sentence" || stage === "dictation" || stage === "listen") && (
         <TypingRound
           key={stage}
-          mode={stage === "typing" ? "word" : stage}
+          mode={stage === "typing" ? "word" : (stage as "sentence" | "dictation" | "listen")}
           entries={entries}
           onExit={() => go({ page: "today" })}
           onFinish={(r) => finishStage(stage, r.accuracy)}
@@ -361,6 +365,8 @@ function LoopDone() {
   const progress = useStore((s) => s.progress);
   const loop = currentLoop(progress);
   const words = loop ? loop.words : [];
+  const stages = loopStages(loop);
+  const five = stages.length >= 5;
   const replay = () => {
     store.progress((p) => (p.loop ? { ...p, loop: { ...p.loop, cleared: {}, scores: {} } } : p));
   };
@@ -368,18 +374,25 @@ function LoopDone() {
     <div className="page loop loop-done">
       <section className="panel">
         <p className="eyebrow">今日闭环完成</p>
-        <h1 className="display">五关都过了，今天收工。</h1>
-        <p className="lede">认得出、填得进、打得对、念得顺、听得清——{words.length} 个词今天走过五种通道。</p>
+        <h1 className="display">{five ? "五关都过了，今天收工。" : "三关都过了，今天收工。"}</h1>
+        <p className="lede">
+          {five
+            ? `认得出、填得进、打得对、念得顺、听得清——${words.length} 个词今天走过五种通道。`
+            : `认得出、打得对、听得清——${words.length} 个词今天走过三种通道。（课本词书没有例句，所以没有填空和例句关。）`}
+        </p>
         <ol className="loop-stamps">
-          {LOOP_STAGES.map((s) => (
-            <li key={s.k} className="is-sealed">
-              <span className="loop-seal" aria-hidden="true">
-                雅
-              </span>
-              <b>{s.name}</b>
-              <small>{s.desc}</small>
-            </li>
-          ))}
+          {stages.map((k) => {
+            const s = stageMeta(k);
+            return (
+              <li key={k} className="is-sealed">
+                <span className="loop-seal" aria-hidden="true">
+                  雅
+                </span>
+                <b>{s.name}</b>
+                <small>{s.desc}</small>
+              </li>
+            );
+          })}
         </ol>
         <div className="summary-actions">
           <button className="btn btn-ghost" onClick={replay}>
