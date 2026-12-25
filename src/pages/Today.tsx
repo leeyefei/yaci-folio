@@ -144,7 +144,7 @@ export function Today({ paused = false }: { paused?: boolean }) {
       )}
 
       <section className={`journey ${total === 0 && !active ? "is-clear" : ""}`}>
-        <img className="journey-art" src={`${BRAND}/hero.webp`} alt="" fetchPriority="high" />
+        <img className="journey-art" src={`${BRAND}/hero.jpg`} alt="" fetchPriority="high" />
         <div className="journey-body">
           {active ? (
             <>
@@ -381,7 +381,7 @@ function GalaxyPanel({ learned, total, paused }: { learned: number; total: numbe
         <h3>
           已点亮 <b>{learned.toLocaleString()}</b> 颗星
         </h3>
-        <p>{learned ? `还有 ${(total - learned).toLocaleString()} 颗在等你。金色是今天新点亮的。` : `${total.toLocaleString()} 个词是 ${total.toLocaleString()} 颗星。学会一个，就点亮一颗。`}</p>
+        <p>{learned ? `还有 ${(total - learned).toLocaleString()} 颗在等你。朱红是今天刚点亮的。` : `${total.toLocaleString()} 个词是 ${total.toLocaleString()} 颗星。学会一个，就点亮一颗。`}</p>
         <span className="btn btn-glass">
           进入星图 <ArrowRight size={18} />
         </span>

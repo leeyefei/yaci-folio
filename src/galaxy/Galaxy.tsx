@@ -86,7 +86,8 @@ export function Galaxy({
     engine.current = eng;
     setFallback(!eng.webgl);
     eng.resize();
-    if (mode === "mini") eng.cam.dist = eng.baseDist() * 1.1;
+    // Mini plate: sit closer so the disc fills the card instead of floating in it.
+    if (mode === "mini") eng.cam.dist = eng.baseDist() * 0.66;
     const ro = new ResizeObserver(() => eng.resize());
     ro.observe(cv);
     // Only animate while in viewport, tab is visible, and not paused.
@@ -107,6 +108,13 @@ export function Galaxy({
         const box = labels.current;
         if (!box) return;
         const kids = box.children as HTMLCollectionOf<HTMLElement>;
+        // Keep the plate margins clear: no label is allowed to run off the edge or
+        // slide under the zoom controls on the right.
+        const w = box.clientWidth;
+        const h = box.clientHeight;
+        const padX = 34;
+        const padRight = w > 620 ? padX : 66;
+        const padBottom = 26;
         layout.topicCenters.forEach(([x, y, z], t) => {
           const el = kids[t];
           const p = eng.toScreen(x, y, z);
@@ -115,7 +123,10 @@ export function Galaxy({
             el.style.opacity = "0";
             return;
           }
-          el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
+          const half = el.offsetWidth / 2 || 20;
+          const lx = Math.max(padX + half, Math.min(w - padRight - half, p.x));
+          const ly = Math.max(64, Math.min(h - padBottom, p.y));
+          el.style.transform = `translate(${lx}px, ${ly}px) translate(-50%, -50%)`;
           el.style.opacity = String(Math.max(0, Math.min(0.9, 3.4 - p.depth)));
         });
       };
@@ -360,6 +371,10 @@ export function Galaxy({
           <li>
             <i className="lg-mastered" />
             已掌握
+          </li>
+          <li>
+            <i className="lg-today" />
+            今日
           </li>
         </ul>
       </div>

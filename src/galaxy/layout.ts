@@ -1,10 +1,10 @@
 import type { Atlas } from "../atlas/types";
 import { hashSeed } from "../lib/text";
 
-/** Nineteen star colours, one per IELTS topic, tuned to glow on deep navy. */
+/** Nineteen muted field-guide pigments, one per IELTS topic — print inks rather than neon. */
 export const TOPIC_COLORS = [
-  "#f2c46d", "#ef8f6b", "#8fd0c8", "#9fb8ff", "#9be38f", "#ff9fa8", "#f7d9a8", "#c6a7ff", "#ffd36b", "#7fc4ff",
-  "#ffb38a", "#86e0b5", "#d8c3a5", "#b5e48c", "#ffe6b0", "#ff8fc3", "#a8d8ff", "#ffcf7a", "#e0b0ff",
+  "#d8a656", "#c97b5c", "#8fb6a6", "#93a7c9", "#a9b97a", "#c98d8d", "#d6c091", "#a892c0", "#cfa868", "#7fa8c4",
+  "#cf9a72", "#8cbfa3", "#c2ab8e", "#a8c08a", "#dcc08d", "#c48fa3", "#9fc0d8", "#d3a869", "#b39ac4",
 ];
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);

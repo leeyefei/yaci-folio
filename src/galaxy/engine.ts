@@ -76,12 +76,13 @@ void main(){
   vec4 clip = uVP * vec4(p, 1.0);
   gl_Position = clip;
   float tw = mix(1.0, 0.7 + 0.3 * sin(uTime * (1.0 + aSeed * 2.5) + aSeed * 50.0), uMotion);
-  // Unlearned words are coloured stardust; learning brightens them, mastery makes them blaze.
-  float size = 3.4 + aSeed * 1.6; float alpha = 0.78; vec3 col = mix(aColor, vec3(0.8, 0.84, 1.0), 0.28);
-  if (aState > 0.5) { size = 7.5; alpha = 1.0; col = mix(aColor, vec3(1.0, 0.85, 0.5), 0.35); }
-  if (aState > 1.5) { size = 10.0; alpha = 1.0; col = mix(aColor, vec3(1.0, 0.97, 0.9), 0.6); }
-  if (aState > 2.5) { size = 13.0; alpha = 1.0; col = vec3(1.0, 0.74, 0.34); }
-  if (abs(float(gl_VertexID) - uHover) < 0.5) { size *= 2.4; alpha = 1.0; col = vec3(1.0); }
+  // Ink-plate palette: unlearned words are gilded graphite dust, learning warms them
+  // to ochre, mastery to paper white, and today's new words glow cinnabar.
+  float size = 3.1 + aSeed * 1.4; float alpha = 0.58; vec3 col = mix(aColor, vec3(0.70, 0.68, 0.62), 0.5);
+  if (aState > 0.5) { size = 6.4; alpha = 0.95; col = mix(aColor, vec3(0.97, 0.79, 0.44), 0.58); }
+  if (aState > 1.5) { size = 8.6; alpha = 1.0; col = mix(aColor, vec3(1.0, 0.95, 0.86), 0.74); }
+  if (aState > 2.5) { size = 12.0; alpha = 1.0; col = vec3(1.0, 0.55, 0.34); }
+  if (abs(float(gl_VertexID) - uHover) < 0.5) { size *= 2.2; alpha = 1.0; col = vec3(1.0, 0.98, 0.92); }
   gl_PointSize = max(1.2, size * uScale / clip.w) * (aState > 0.5 ? 1.0 : tw);
   vColor = col;
   vAlpha = alpha * e * (aState > 0.5 ? mix(1.0, tw, 0.35) : tw);
@@ -122,16 +123,17 @@ void main(){
   vec2 uv = vUv; uv.x *= uAspect;
   vec2 q = uv * 2.2 + vec2(uYaw * 0.35, 0.0) + uTime * 0.008;
   float f = fbm(q + fbm(q * 1.7 + uTime * 0.01));
-  vec3 base = vec3(0.035, 0.047, 0.098);
-  vec3 c1 = vec3(0.23, 0.16, 0.42);   // plum
-  vec3 c2 = vec3(0.08, 0.27, 0.36);   // teal
-  vec3 c3 = vec3(0.55, 0.32, 0.18);   // ochre dust
-  vec3 col = base + c1 * smoothstep(0.45, 0.95, f) * 0.55 + c2 * smoothstep(0.55, 1.0, fbm(q * 0.8 - 3.0)) * 0.45;
+  // A night ink plate: no nebula colour, only black ink washes, faint paper grain and
+  // a low warm lamp near the core. The stars carry all of the colour.
+  vec3 base = vec3(0.041, 0.049, 0.073);
+  vec3 ink = vec3(0.115, 0.128, 0.156);
+  vec3 wash = vec3(0.168, 0.150, 0.122);
+  vec3 col = base + ink * smoothstep(0.35, 1.0, f) * 0.62 + wash * smoothstep(0.55, 1.0, fbm(q * 0.8 - 3.0)) * 0.22;
+  col += (h(vUv * vec2(1300.0, 820.0)) - 0.5) * 0.014;
   vec2 cd = (vUv - uCore); cd.x *= uAspect;
-  float core = exp(-dot(cd, cd) * 9.0);
-  col += c3 * core * 0.55 + vec3(1.0, 0.85, 0.6) * exp(-dot(cd, cd) * 60.0) * 0.18;
-  float vig = smoothstep(1.25, 0.25, length((vUv - 0.5) * vec2(uAspect, 1.0)));
-  o = vec4(col * mix(0.55, 1.0, vig) * (0.35 + 0.65 * uIntro), 1.0);
+  col += vec3(1.0, 0.84, 0.58) * exp(-dot(cd, cd) * 52.0) * 0.07;
+  float vig = smoothstep(1.4, 0.28, length((vUv - 0.5) * vec2(uAspect, 1.0)));
+  o = vec4(col * mix(0.74, 1.0, vig) * (0.35 + 0.65 * uIntro), 1.0);
 }`;
 
 function shader(gl: WebGL2RenderingContext, type: number, src: string) {
@@ -580,8 +582,8 @@ export class GalaxyEngine {
     if (!g) return;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     const bg = g.createRadialGradient(this.w / 2, this.h / 2, 0, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.7);
-    bg.addColorStop(0, "#1b1d38");
-    bg.addColorStop(1, "#090c18");
+    bg.addColorStop(0, "#151a27");
+    bg.addColorStop(1, "#0a0e17");
     g.fillStyle = bg;
     g.fillRect(0, 0, this.w, this.h);
     this.project();

@@ -1546,15 +1546,19 @@ a:hover .mark,
   margin-bottom: 10px;
 }
 .journey {
+  /* Paper plate: the illustration runs into the right edge, the left third is
+     left as blank margin for the type — like a printed page with a caption. */
+  --plate-rgb: 246 241 231;
   position: relative;
   overflow: hidden;
   border-radius: var(--r-xl);
   min-height: 460px;
   display: flex;
   align-items: flex-end;
-  color: #fff;
-  background: #2a3550;
-  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+  background: rgb(var(--plate-rgb));
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
   isolation: isolate;
 }
 .journey-art {
@@ -1563,13 +1567,13 @@ a:hover .mark,
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 62% 40%;
+  object-position: 72% 46%;
   z-index: -2;
-  animation: drift 40s ease-in-out infinite alternate;
+  animation: drift 46s ease-in-out infinite alternate;
 }
 @keyframes drift {
   to {
-    transform: scale(1.06) translate(-1%, -1%);
+    transform: scale(1.04) translate(-0.8%, -0.6%);
   }
 }
 .journey::before {
@@ -1578,7 +1582,8 @@ a:hover .mark,
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(180deg, rgba(18, 24, 42, 0) 20%, rgba(18, 24, 42, 0.55) 55%, rgba(18, 24, 42, 0.86) 100%);
+    linear-gradient(90deg, rgb(var(--plate-rgb) / 0.99) 0%, rgb(var(--plate-rgb) / 0.97) 34%, rgb(var(--plate-rgb) / 0.72) 48%, rgb(var(--plate-rgb) / 0) 64%),
+    linear-gradient(0deg, rgb(var(--plate-rgb) / 0.94) 0%, rgb(var(--plate-rgb) / 0.55) 22%, rgb(var(--plate-rgb) / 0) 52%);
 }
 .journey-body {
   width: 100%;
@@ -1588,51 +1593,51 @@ a:hover .mark,
   .journey {
     display: block;
     min-height: 0;
-    background: #1c2440;
+    background: rgb(var(--plate-rgb));
   }
   .journey-art {
     position: relative;
     height: auto;
-    aspect-ratio: 16 / 10;
-    object-position: 70% 30%;
+    aspect-ratio: 16 / 11;
+    object-position: 64% 46%;
     animation: none;
+    border-bottom: 1px solid var(--line);
   }
+  /* Phone: plate on top, caption underneath — no type printed over the picture. */
   .journey::before {
-    inset: auto 0 0;
-    top: 0;
-    background: linear-gradient(180deg, transparent 0, transparent calc(62.5vw - 140px), #1c2440 calc(62.5vw - 30px));
+    display: none;
   }
   .journey-body {
-    margin-top: -64px;
+    margin-top: 0;
     position: relative;
-    padding: 0 20px 22px;
+    padding: 18px 20px 22px;
   }
   .journey h2 {
     font-size: 32px;
   }
 }
 .journey .eyebrow-light {
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--ink-3);
   margin-bottom: 10px;
 }
 .journey h2 {
   font: 600 clamp(34px, 6vw, 56px) / 1.05 var(--serif);
   letter-spacing: -0.02em;
   font-variation-settings: "opsz" 120;
-  text-shadow: 0 2px 30px rgba(0, 0, 0, 0.25);
+  color: var(--ink);
   text-wrap: balance;
 }
 .journey h2 b {
   font-weight: 700;
-  color: #ffd79a;
+  color: var(--terra-ink);
 }
 .journey h2 i {
   font-style: normal;
-  opacity: 0.4;
+  opacity: 0.32;
 }
 .journey-lede {
   margin-top: 10px;
-  color: rgba(255, 255, 255, 0.82);
+  color: var(--ink-2);
   font-size: 15.5px;
 }
 .teaser {
@@ -1643,8 +1648,8 @@ a:hover .mark,
 .teaser .illo {
   width: 48px;
   border-radius: 12px;
-  border: 2px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.5);
+  border: 2px solid var(--card);
+  box-shadow: 0 6px 18px -10px rgba(20, 26, 46, 0.45);
   margin-right: -10px;
   transition: transform 0.35s var(--spring);
 }
@@ -1664,7 +1669,7 @@ a:hover .mark,
 .teaser > span {
   margin-left: 22px;
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--ink-3);
 }
 .journey-actions {
   display: flex;
@@ -1673,9 +1678,23 @@ a:hover .mark,
   margin-top: 22px;
 }
 .journey .btn-primary {
-  background: #fbf8f2;
-  color: #1e2640;
-  box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.6);
+  background: var(--ink);
+  color: var(--card);
+  box-shadow: 0 14px 34px -18px rgba(20, 26, 46, 0.7);
+}
+.journey .btn-primary:hover {
+  background: var(--ink-2);
+}
+.journey .btn-glass {
+  background: rgb(var(--plate-rgb) / 0.7);
+  border: 1px solid var(--line-strong);
+  color: var(--ink-2);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.journey .btn-glass:hover {
+  background: rgb(var(--plate-rgb) / 0.95);
+  color: var(--ink);
 }
 .journey .btn-xl {
   flex: 1 1 auto;
@@ -1685,15 +1704,31 @@ a:hover .mark,
     min-height: 520px;
     align-items: center;
   }
-  .journey::before {
-    background: linear-gradient(90deg, rgba(18, 24, 42, 0.86) 0%, rgba(18, 24, 42, 0.55) 38%, rgba(18, 24, 42, 0) 68%);
-  }
   .journey-body {
     max-width: 560px;
     padding: 48px 52px;
   }
   .journey .btn-xl {
     flex: 0 0 auto;
+  }
+}
+
+/* Dark readings: the plate turns to ink night and the illustration sits back so
+   cream type can breathe. Covers both forced dark and OS-level dark. */
+:root[data-theme="dark"] .journey {
+  --plate-rgb: 13 17 32;
+}
+:root[data-theme="dark"] .journey-art {
+  opacity: 0.5;
+  filter: saturate(0.7) brightness(0.95);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .journey {
+    --plate-rgb: 13 17 32;
+  }
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .journey-art {
+    opacity: 0.5;
+    filter: saturate(0.7) brightness(0.95);
   }
 }
 
@@ -3447,7 +3482,7 @@ a:hover .mark,
   width: 100%;
   aspect-ratio: 2.2;
   object-fit: cover;
-  object-position: 60% 40%;
+  object-position: 62% 56%;
 }
 .onboard-body {
   padding: 24px var(--gutter) calc(24px + env(safe-area-inset-bottom));
@@ -3912,7 +3947,7 @@ a:hover .mark,
 .galaxy {
   position: relative;
   overflow: hidden;
-  background: #090c18;
+  background: #0a0e17;
   isolation: isolate;
 }
 .galaxy canvas {
@@ -3933,7 +3968,11 @@ a:hover .mark,
   height: min(78vh, 820px);
   min-height: 460px;
   border-radius: var(--r-xl);
-  box-shadow: var(--shadow-lg);
+  /* Reads as a printed night plate: hairline frame inset, warm ink ground. */
+  box-shadow:
+    0 0 0 1px rgba(243, 236, 223, 0.08),
+    inset 0 0 0 1px rgba(243, 236, 223, 0.06),
+    var(--shadow-lg);
   color: #f3ecdf;
   margin: 0 calc(-1 * min(var(--gutter), 12px));
 }
@@ -3960,10 +3999,10 @@ a:hover .mark,
   position: absolute;
   left: 0;
   top: 0;
-  font: 600 12px/1 var(--sans);
-  letter-spacing: 0.24em;
+  font: 600 11px/1 var(--sans);
+  letter-spacing: 0.3em;
   color: var(--c);
-  text-shadow: 0 0 12px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 0 14px rgba(8, 12, 20, 0.95);
   white-space: nowrap;
   opacity: 0;
   transition: opacity 0.4s;
@@ -4045,16 +4084,20 @@ a:hover .mark,
   border-radius: 50%;
 }
 .lg-dust {
-  background: #8a90b0;
-  opacity: 0.6;
+  background: #7c7a72;
+  opacity: 0.75;
 }
 .lg-learning {
-  background: #f2c46d;
-  box-shadow: 0 0 8px #f2c46d;
+  background: #ddaa5e;
+  box-shadow: 0 0 8px rgba(221, 170, 94, 0.7);
 }
 .lg-mastered {
-  background: #fff6e6;
-  box-shadow: 0 0 10px #fff;
+  background: #f6efe0;
+  box-shadow: 0 0 9px rgba(246, 239, 224, 0.75);
+}
+.lg-today {
+  background: #ff8a57;
+  box-shadow: 0 0 9px rgba(255, 138, 87, 0.8);
 }
 .galaxy-controls {
   position: absolute;
@@ -4062,6 +4105,19 @@ a:hover .mark,
   top: 14px;
   display: grid;
   gap: 6px;
+}
+/* Phones: the zoom stack hugs the top-right corner and the topic labels keep a
+   66px gutter on that side (see Galaxy.tsx), so the two never overlap. */
+@media (max-width: 759px) {
+  .galaxy-controls {
+    right: 10px;
+    top: 10px;
+    gap: 4px;
+  }
+  .galaxy-controls .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
 }
 .galaxy-controls .icon-btn {
   color: rgba(243, 236, 223, 0.8);
@@ -4097,18 +4153,31 @@ a:hover .mark,
   min-height: 340px;
   border-radius: var(--r-xl);
   overflow: hidden;
-  background: #090c18;
+  background: #0a0e17;
   box-shadow: var(--shadow-lg);
   cursor: pointer;
   color: #f3ecdf;
   isolation: isolate;
 }
+.galaxy-panel::before {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  z-index: 2;
+  border: 1px solid rgba(243, 236, 223, 0.1);
+  border-radius: calc(var(--r-xl) - 12px);
+  pointer-events: none;
+}
 .galaxy-panel::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(9, 12, 24, 0.85) 0%, rgba(9, 12, 24, 0.35) 45%, transparent 70%);
+  background: linear-gradient(90deg, rgba(10, 14, 23, 0.88) 0%, rgba(10, 14, 23, 0.4) 45%, transparent 72%),
+    linear-gradient(0deg, rgba(10, 14, 23, 0.55) 0%, transparent 45%);
   pointer-events: none;
+}
+.galaxy-panel .galaxy {
+  inset: 0 -8% 0 24%;
 }
 .galaxy-panel-copy {
   position: relative;
@@ -4124,7 +4193,7 @@ a:hover .mark,
   letter-spacing: -0.01em;
 }
 .galaxy-panel-copy h3 b {
-  color: #ffe2a8;
+  color: #f0c079;
 }
 .galaxy-panel-copy p {
   color: rgba(243, 236, 223, 0.72);
@@ -4142,7 +4211,7 @@ a:hover .mark,
     min-height: 420px;
   }
   .galaxy-panel::after {
-    background: linear-gradient(180deg, rgba(9, 12, 24, 0.85) 0%, rgba(9, 12, 24, 0.2) 55%, transparent 80%);
+    background: linear-gradient(180deg, rgba(10, 14, 23, 0.88) 0%, rgba(10, 14, 23, 0.2) 55%, transparent 82%);
   }
   .galaxy-panel-copy {
     padding: 26px 22px;
