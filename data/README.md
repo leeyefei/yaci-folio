@@ -1,4 +1,4 @@
-# Word Atlas 词库 / Open Vocabulary Dataset
+# 雅词 Folio 词库 / Vocabulary Dataset
 
 - `word-atlas.json`：完整结构化数据（7,298 词条，含释义、英美双音例句与词族关联）
 - `word-atlas.csv`：表格版（可直接导入电子表格、Anki 或数据分析工具）
@@ -7,8 +7,17 @@
 
 ---
 
-### 直接在线学习或使用原生 App / Use Directly
+### 怎么用它 / How to use
 
-- **免费免登录网页版（MIT 开源，打开即用）**：https://0xlei.tech/words/
-- **词光原生 iOS App v1.2.6**（纯原生 SwiftUI · 7,298 词场景插画 · 100% 离线 SQLite · 原生 Swift FSRS-6 · 零广告）：[App Store 免费下载](https://apps.apple.com/app/id6827459612)
-- **官方 3 天全功能 Pro 体验码（`WORDATLAS3`，截至 2027-01-31）**：[一键兑换体验](https://apps.apple.com/redeem?ctx=offercodes&id=6827459612&code=WORDATLAS3)（圣诞跨年限时活动截至 2027-01-01，详见 [v1.2.6 圣诞版说明](https://github.com/designfuchen/word-atlas/releases/tag/v1.2.6-christmas-2026)）
+- **网页版（装在本机，打开即用）**：按 [README](../README.md) 的一键脚本或三条命令装到电脑上，浏览器打开 http://127.0.0.1:5188 即可开始学习。
+- **只要数据**：直接取本目录的 JSON / CSV，配合自己的脚本、课件或电子表格使用：
+
+```python
+import json
+from pathlib import Path
+
+words = json.loads(Path("data/word-atlas.json").read_text(encoding="utf-8"))
+print(len(words), words[0]["word"])
+```
+
+授权与署名要求见 [CONTENT_LICENSE.md](../CONTENT_LICENSE.md)，项目主页见 [README](../README.md)。

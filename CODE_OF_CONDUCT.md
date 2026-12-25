@@ -1,6 +1,6 @@
 # Contributor Covenant Code of Conduct / 社区行为准则
 
-> 本项目采用 [Contributor Covenant v2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/)。我们欢迎来自不同背景的学习者与开发者共同维护词光（Word Atlas），保持友善、尊重与包容的交流氛围。
+> 本项目采用 [Contributor Covenant v2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/)。我们欢迎来自不同背景的学习者与开发者共同维护雅词 Folio，保持友善、尊重与包容的交流氛围。
 
 ## Our Pledge
 
@@ -61,8 +61,8 @@ representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the project maintainer ([@designfuchen](https://github.com/designfuchen))
-via [GitHub Private Vulnerability / Maintainer Contact](https://github.com/designfuchen/word-atlas/security/advisories/new)
+reported to the project maintainer ([@leeyefei](https://github.com/leeyefei))
+via [GitHub Private Vulnerability / Maintainer Contact](https://github.com/leeyefei/yaci-folio/security/advisories/new)
 or through GitHub Discussions moderation tools. All complaints will be reviewed
 and investigated promptly and fairly.
 

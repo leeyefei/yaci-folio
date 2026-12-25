@@ -7,8 +7,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        词光开源版坚持 **无账号、本地优先、无追踪、轻量零框架依赖** 的设计原则。
-        如果是开放式讨论或学习交流，也欢迎发到 [GitHub Discussions](https://github.com/designfuchen/word-atlas/discussions)。
+        雅词 Folio 开源版坚持 **无账号、本地优先、无追踪、轻量零框架依赖** 的设计原则。
+        如果是开放式讨论或学习交流，也欢迎发到 [Issues](https://github.com/leeyefei/yaci-folio/issues)。
 
   - type: textarea
     id: problem

@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        词条纠错是对词光最有价值的贡献之一！请附上词条 ID 与可靠的词典或语料依据。
+        词条纠错是对雅词 Folio 最有价值的贡献之一！请附上词条 ID 与可靠的词典或语料依据。
 
   - type: input
     id: word_id
@@ -54,7 +54,7 @@ body:
     attributes:
       label: 发现位置 / Source
       options:
-        - GitHub 开源仓库（data/word-atlas.json 或 public/atlas/）
-        - 在线网站（0xlei.tech/words）
+        - 本仓库数据文件（data/word-atlas.json 或 public/atlas/）
+        - 自己部署的网页版界面
     validations:
       required: true

@@ -9,15 +9,15 @@ body:
       value: |
         感谢反馈！请尽量提供清晰的复现步骤，方便定位问题。
         请勿上传 API 密钥或包含私人学习数据的备份文件。
-        > 如涉及 **iOS App Store 版**（独立维护），请改用 [GitHub Discussions](https://github.com/designfuchen/word-atlas/discussions) 反馈。
+        > 使用与部署问题也可以直接发到 [Issues](https://github.com/leeyefei/yaci-folio/issues) 交流。
 
   - type: dropdown
     id: edition
     attributes:
       label: 运行版本 / Edition
       options:
-        - GitHub 开源版（本地运行 / 自托管）
-        - 在线预览网站（0xlei.tech/words）
+        - 本地运行（install.sh / install.bat 安装）
+        - 自行部署到服务器或子路径
         - 其他派生版本 / Fork
     validations:
       required: true
