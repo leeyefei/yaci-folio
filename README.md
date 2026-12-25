@@ -131,10 +131,6 @@ npm run check:atlas  # 词库结构与媒体完整性校验
 
 ## 关于这个仓库
 
-本仓库是 [designfuchen/word-atlas](https://github.com/designfuchen/word-atlas) 的个人改造版（雅词 Folio）：
-
-- 品牌与 Logo 重做：印章「雅」+ 字标 Folio；
-- 页脚加入作者联系方式与网站；
 - 每完成 7 轮学习，弹一次温和的赞助提示（可关闭，不换取任何功能）。
 
 代码遵循 **MIT**，词库内容遵循 **CC BY 4.0**（见 [`LICENSE`](LICENSE) 与 [`CONTENT_LICENSE.md`](CONTENT_LICENSE.md)）。词表为非官方雅思词表，释义、例句与插画由模型批量生成并自动校验，未经逐条人工审校，仅供学习参考；发现错误欢迎提 Issue 或直接改数据发 PR。
