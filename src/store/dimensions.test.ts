@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { MEDIA } from "../atlas/types";
 import type { Atlas, WordRef } from "../atlas/types";
 import {
   answer,
   buildSession,
+  DICT_PER_SESSION,
   dueIds,
   gradeFor,
   leechIds,
@@ -114,4 +116,45 @@ test("production steps only appear once recognition is stable, and land in pcard
   const after = store.get().progress;
   assert.ok(after.pcards?.[stable.id], "production answers update pcards");
   assert.equal(after.cards[stable.id].s, p.cards[stable.id].s, "recognition memory is untouched by a production answer");
+});
+
+test("dictation appears for stable words that have a recorded example, and stays capped", () => {
+  const words = Array.from({ length: 300 }, (_, i) => w(`word${i}`, `n. 词${i}`));
+  const atlas = atlasOf(words.map((x) => ({ ...x, media: MEDIA.img | MEDIA.ex })));
+  const cards: Record<string, CardState> = {};
+  for (const x of words) cards[x.id] = card({ s: PROD_UNLOCK_STABILITY + 20, due: Date.now() - 1000 });
+  const p: Progress = { ...emptyProgress("t"), cards };
+
+  const session = buildSession(atlas, p, defaultSettings);
+  const dictations = session.steps.filter((s) => s.kind === "dictation");
+  assert.ok(dictations.length > 0, "some stable words should come back as sentence dictation");
+  assert.ok(dictations.length <= DICT_PER_SESSION, `at most ${DICT_PER_SESSION} dictations per session`);
+  for (const step of dictations) assert.equal((step as { options?: string[] }).options, undefined, "dictation is typed, not picked");
+});
+
+test("a word without a recorded example never becomes a dictation", () => {
+  const words = Array.from({ length: 200 }, (_, i) => w(`silent${i}`, `n. 静音${i}`));
+  const atlas = atlasOf(words.map((x) => ({ ...x, media: 1 })));
+  const cards: Record<string, CardState> = {};
+  for (const x of words) cards[x.id] = card({ s: PROD_UNLOCK_STABILITY + 20, due: Date.now() - 1000 });
+  const p: Progress = { ...emptyProgress("t"), cards };
+
+  const session = buildSession(atlas, p, defaultSettings);
+  assert.equal(session.steps.filter((s) => s.kind === "dictation").length, 0);
+});
+
+test("a dictation answer moves the production dimension, not recognition", () => {
+  const word = w("ingot", "n. 金属锭");
+  const atlas = atlasOf([{ ...word, media: MEDIA.img | MEDIA.ex }]);
+  const p: Progress = { ...emptyProgress("t"), cards: { [word.id]: card({ s: PROD_UNLOCK_STABILITY + 20, due: Date.now() - 1000 }) } };
+  const session = buildSession(atlas, p, defaultSettings);
+  // Force the kind: the hash decides whether the word is drawn as dictation.
+  const steps = session.steps.map((s) => (s.id === word.id && s.kind !== "intro" ? { id: s.id, kind: "dictation" as const } : s));
+  store.progress(() => ({ ...p, session: { ...session, steps } }));
+
+  const step = steps.find((s) => s.kind === "dictation")!;
+  answer(atlas, step as never, true, Rating.Good, "an ingot of gold", 9000);
+  const after = store.get().progress;
+  assert.ok(after.pcards?.[word.id], "dictation answers update pcards");
+  assert.equal(after.cards[word.id]?.s, p.cards[word.id].s, "recognition memory is untouched by a dictation answer");
 });

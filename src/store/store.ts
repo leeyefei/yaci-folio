@@ -8,7 +8,7 @@ import type { CardState, Grade } from "./srs";
  * `pcards`. `extend` is the "use it in the wild" question: a synonym swap or a
  * fixed collocation, both built from the loaded entry, falling back to meaning.
  */
-export type QuizKind = "meaning" | "picture" | "listen" | "spell" | "produce" | "extend";
+export type QuizKind = "meaning" | "picture" | "listen" | "spell" | "produce" | "extend" | "dictation";
 export type Step = { id: string; kind: "intro" } | { id: string; kind: QuizKind; retry?: boolean; options?: string[] };
 
 export interface ActiveSession {
@@ -216,7 +216,7 @@ export function sanitizeProgress(v: unknown, datasetId: string): Progress {
       .filter((r): r is RevLogEntry => isObj(r) && typeof r.id === "string" && [1, 2, 3, 4].includes(r.g as number) && num(r.at, 0))
       .map((r) => {
         const entry: RevLogEntry = { id: r.id, g: r.g, at: r.at };
-        if (isObj(r) && ["meaning", "picture", "listen", "spell", "produce", "extend"].includes(r.k as string)) entry.k = r.k as QuizKind;
+        if (isObj(r) && ["meaning", "picture", "listen", "spell", "produce", "extend", "dictation"].includes(r.k as string)) entry.k = r.k as QuizKind;
         if (isObj(r) && num(r.ms, 0, 600000)) entry.ms = Math.round(r.ms as number);
         return entry;
       })

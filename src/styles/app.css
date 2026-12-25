@@ -4807,3 +4807,64 @@ a:hover .mark,
   text-transform: uppercase;
   color: var(--ink-3);
 }
+
+/* ---------- Whole-sentence dictation ---------- */
+
+.prompt-dictation .dictation-hint {
+  margin: 14px 0 0;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.dictation {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: min(720px, 100%);
+  margin: 0 auto;
+}
+
+.dictation-input {
+  width: 100%;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 19px/1.5 var(--serif);
+  letter-spacing: 0.01em;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.dictation-input:focus {
+  border-color: var(--ochre);
+  box-shadow: 0 0 0 3px var(--ochre-soft, rgba(178, 132, 62, 0.16));
+}
+
+.dictation-input.is-right {
+  border-color: var(--green, #5d8a5f);
+}
+
+.dictation-input.is-wrong {
+  border-color: var(--terra);
+}
+
+.dictation-check {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 8px;
+  font: 400 15px/1.5 var(--serif);
+}
+
+.dictation-check .is-ok {
+  color: var(--green, #4f7c52);
+}
+
+.dictation-check .is-bad {
+  color: var(--terra);
+  text-decoration: underline wavy currentColor;
+  text-underline-offset: 4px;
+}

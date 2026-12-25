@@ -9,9 +9,9 @@ import { buildExtended } from "../lib/extended";
 import { cue } from "../lib/sound";
 import { go } from "../lib/router";
 import { noteRound, showSponsor } from "../lib/sponsor";
-import { accepts, spellingsOf } from "../lib/spelling";
+import { accepts, acceptsSentence, spellingsOf } from "../lib/spelling";
 import { gap, normalize } from "../lib/text";
-import { clampSpellInput } from "../lib/typing";
+import { clampSpellInput, clean, same } from "../lib/typing";
 import { answer, advance, applySpellSetting, buildSession, gradeFor, personalBaseline, sanitizeSession, sessionStats } from "../store/session";
 import { Rating } from "../store/srs";
 import { store, useStore, type ActiveSession, type QuizKind, type Step } from "../store/store";
@@ -214,10 +214,11 @@ const KIND_LABEL: Record<QuizKind, string> = {
   spell: "拼出这个词",
   produce: "用英文写出它",
   extend: "换个说法",
+  dictation: "听整句，写下来",
 };
 
 /** Both spell and produce are typed answers that reuse the same slots + input UI. */
-const isTyping = (kind: QuizKind) => kind === "spell" || kind === "produce";
+const isTyping = (kind: QuizKind) => kind === "spell" || kind === "produce" || kind === "dictation";
 
 function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; session: ActiveSession; onRetry: () => void }) {
   const atlas = useAtlas();
@@ -264,6 +265,7 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
 
   useEffect(() => {
     if (step.kind === "listen" && entry && !pending) void play(atlas.audio(entry, settings.accent), entry.w, settings.accent);
+    if (step.kind === "dictation" && entry && !pending) void play(atlas.audio(entry, "ex"), entry.ex[0]?.en ?? entry.w, settings.accent);
   }, [step.kind, entry, atlas, settings.accent, pending]);
 
   const keys: Record<string, () => void> = {};
@@ -362,6 +364,26 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
             )}
           </div>
         )}
+        {step.kind === "dictation" && (
+          <div className="prompt-listen prompt-dictation">
+            <button
+              className="listen-orb"
+              onClick={() => play(atlas.audio(entry, "ex"), entry.ex[0]?.en ?? entry.w, settings.accent)}
+              aria-label="再听一遍整句"
+            >
+              <Volume2 size={40} strokeWidth={1.6} />
+              <span />
+            </button>
+            <button className="link" onClick={() => play(atlas.audio(entry, "ex"), entry.ex[0]?.en ?? entry.w, settings.accent, 0.7)}>
+              慢速再听
+            </button>
+            {pending ? (
+              <p className="cloze-zh">{entry.ex[0]?.zh}</p>
+            ) : (
+              <p className="muted dictation-hint">听整句，把听到的英文写下来</p>
+            )}
+          </div>
+        )}
         {step.kind === "spell" && <SpellPrompt entry={entry} refw={ref} hints={hints} onSpeak={focusSpellInput} />}
         {step.kind === "produce" && <ProducePrompt entry={entry} refw={ref} />}
       </section>
@@ -386,6 +408,13 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
         </ul>
       ) : step.kind === "produce" ? (
         <ProduceInput entry={entry} pending={pending} hints={hints} inputRef={spellInputRef} onHint={() => setHints((h) => Math.min(entry.w.length - 1, h + 1))} onSubmit={(v) => submit(v, accepts(v, entry.w))} />
+      ) : step.kind === "dictation" ? (
+        <DictationInput
+          entry={entry}
+          pending={pending}
+          inputRef={spellInputRef}
+          onSubmit={(v) => submit(v, acceptsSentence(v, entry.ex[0]?.en ?? entry.w))}
+        />
       ) : step.kind === "spell" ? (
         <SpellInput entry={entry} pending={pending} hints={hints} inputRef={spellInputRef} onHint={() => setHints((h) => Math.min(entry.w.length - 1, h + 1))} onSubmit={(v) => submit(v, accepts(v, entry.w))} />
       ) : (
@@ -505,6 +534,76 @@ function ProduceInput({ entry, pending, hints, inputRef, onHint, onSubmit }: { e
           <button type="button" className="btn btn-ghost" onClick={onHint} disabled={hints >= target.length - 1}>
             <Lightbulb size={17} /> 提示首字母
           </button>
+          <button type="submit" className="btn btn-primary" disabled={!value.trim()}>
+            确认 <kbd>Enter</kbd>
+          </button>
+        </div>
+      )}
+    </form>
+  );
+}
+
+/**
+ * Whole-sentence dictation: the learner hears one recorded example sentence and
+ * writes it back word by word. Judged by acceptsSentence, so punctuation, case and
+ * a single-letter slip inside a word are tolerated — what is being tested here is
+ * whether the sentence came through, not whether the typist is perfect.
+ */
+function DictationInput({ entry, pending, inputRef, onSubmit }: { entry: Entry; pending?: { correct: boolean; value: string }; inputRef?: React.RefObject<HTMLInputElement | null>; onSubmit: (v: string) => void }) {
+  const [value, setValue] = useState("");
+  const fallbackRef = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? fallbackRef;
+  const target = entry.ex[0]?.en ?? entry.w;
+  useEffect(() => {
+    input.current?.focus();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = pending ? pending.value : value;
+  const state = pending ? (pending.correct ? " is-right" : " is-wrong") : "";
+  const words = useMemo(() => {
+    if (!pending) return null;
+    const typed = clean(shown).trim().split(/\s+/).filter(Boolean);
+    const wanted = clean(target).trim().split(/\s+/).filter(Boolean);
+    return typed.map((tok, i) => ({ tok, ok: i < wanted.length && same(tok, wanted[i]) }));
+  }, [pending, shown, target]);
+  return (
+    <form
+      className="dictation"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!pending && value.trim()) onSubmit(value);
+      }}
+    >
+      <input
+        ref={input}
+        className={`dictation-input${state}`}
+        value={shown}
+        onChange={(e) => !pending && setValue(e.target.value)}
+        autoFocus
+        autoCapitalize="off"
+        autoCorrect="off"
+        autoComplete="off"
+        spellCheck={false}
+        enterKeyHint="done"
+        placeholder="听到什么，就写什么"
+        aria-label="写下听到的整句英文"
+        readOnly={!!pending}
+      />
+      {pending && words && (
+        <div className="dictation-check" aria-label="逐词对照">
+          {words.map((w, i) => (
+            <span key={i} className={w.ok ? "is-ok" : "is-bad"}>
+              {w.tok}
+            </span>
+          ))}
+        </div>
+      )}
+      {pending && !pending.correct && (
+        <p className="produce-answer">
+          原句：<b lang="en">{target}</b>
+        </p>
+      )}
+      {!pending && (
+        <div className="spell-actions">
           <button type="submit" className="btn btn-primary" disabled={!value.trim()}>
             确认 <kbd>Enter</kbd>
           </button>

@@ -20,6 +20,10 @@ export const PROD_UNLOCK_STABILITY = 7;
 export const LEECH_LAPSES = 4;
 /** How many production steps a single session may contain, so load never explodes. */
 const PROD_PER_SESSION = 12;
+/** Full-sentence dictation is the slowest task here; a few per session is plenty. */
+export const DICT_PER_SESSION = 4;
+/** Share of stable cards that come back as a whole-sentence dictation. */
+const DICT_CHANCE = 10;
 
 /**
  * Words stuck in a lapse loop: four or more failures and still not stably learned.
@@ -74,6 +78,10 @@ function quizKind(ref: WordRef, p: Progress, s: Settings, salt: number): QuizKin
   // A word that is already recognition-stable occasionally gets asked the way the
   // exam asks it: a synonym swap or a fixed collocation (see lib/extended.ts).
   if (c && c.s >= 3 && hashSeed(`${ref.id}:${salt}:ext`) % 100 < 18) return "extend";
+  // A word recognised stably for a week, with its example sentence recorded, is
+  // ready for the real study habit: hear the sentence, write the sentence.
+  if (c && c.s >= PROD_UNLOCK_STABILITY && ref.media & MEDIA.ex && hashSeed(`${ref.id}:${salt}:dict`) % 100 < DICT_CHANCE)
+    return "dictation";
   if (!c || c.s < 2) {
     if (hasImg && roll < 45) return "picture";
     return roll < 80 ? "meaning" : "listen";
@@ -133,11 +141,17 @@ export function buildSession(
   const reviewIds = validIds ? validIds.filter((id) => p.cards[id]) : opts?.newOnly ? [] : plan.due.slice(0, 120);
   const newIds = validIds ? validIds.filter((id) => !p.cards[id]) : opts?.reviewOnly ? [] : plan.fresh;
   const steps: Step[] = [];
+  let dictations = 0;
   const quiz = (id: string, salt: number): Step => {
     const ref = atlas.byId.get(id)!;
-    const kind = quizKind(ref, p, s, seed + salt);
-    const picked = kind === "spell" || kind === "produce" || kind === "extend";
-    return { id, kind, options: picked ? undefined : distractors(atlas, ref, kind, seed + salt) };
+    let kind = quizKind(ref, p, s, seed + salt);
+    // Cap the slowest task: past the budget, ask the same word an easier way.
+    if (kind === "dictation") {
+      if (dictations >= DICT_PER_SESSION) kind = "meaning";
+      else dictations++;
+    }
+    const typed = kind === "spell" || kind === "produce" || kind === "extend" || kind === "dictation";
+    return { id, kind, options: typed ? undefined : distractors(atlas, ref, kind, seed + salt) };
   };
   // Reviews first while attention is fresh, then new words in small groups:
   // meet five, then recall those five in a different order.
@@ -224,7 +238,7 @@ export function sanitizeSession(atlas: Atlas, sess: ActiveSession): ActiveSessio
 }
 
 /** Written answers take longer than picking one; both groups get their own pace baseline. */
-const PACED_KINDS = new Set<QuizKind>(["spell", "produce"]);
+const PACED_KINDS = new Set<QuizKind>(["spell", "produce", "dictation"]);
 
 /** Cold-start pace (ms) used until the learner has enough of their own data. */
 const DEFAULT_PACE: Record<"pick" | "write", number> = { pick: 5200, write: 13000 };
@@ -280,7 +294,7 @@ export function answer(atlas: Atlas, step: Step & { kind: QuizKind }, correct: b
     if (first) {
       const now = Date.now();
       const revlog = [...(next.revlog ?? []), { id: step.id, g: grade, at: now, k: step.kind, ms: Math.round(Math.min(600000, Math.max(0, ms))) }].slice(-REVLOG_MAX);
-      const production = step.kind === "produce";
+      const production = step.kind === "produce" || step.kind === "dictation";
       const memory = production
         ? { ...next, pcards: { ...(next.pcards ?? {}), [step.id]: review(next.pcards?.[step.id], grade, now, settings.retention) } }
         : { ...next, cards: { ...next.cards, [step.id]: review(p.cards[step.id], grade, now, settings.retention) } };
