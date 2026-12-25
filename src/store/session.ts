@@ -357,7 +357,8 @@ export const masteredCount = (p: Progress) => Object.values(p.cards).filter(isMa
 export function gradeLoopItem(
   atlas: Atlas,
   id: string,
-  kind: QuizKind,
+  /** 朗读（speak）不是词义题，但同样要写进记忆曲线。 */
+  kind: QuizKind | "speak",
   correct: boolean,
   value: string,
   ms = 0,
@@ -374,7 +375,7 @@ export function gradeLoopItem(
     let next: Progress = {
       ...memory,
       mistakes: correct ? p.mistakes : [id, ...p.mistakes.filter((x) => x !== id)].slice(0, 300),
-      revlog: [...(p.revlog ?? []), { id, g: grade as Grade, at: now, k: kind, ms: Math.round(Math.min(600000, Math.max(0, ms))) }].slice(-REVLOG_MAX),
+      revlog: [...(p.revlog ?? []), { id, g: grade as Grade, at: now, k: kind as QuizKind, ms: Math.round(Math.min(600000, Math.max(0, ms))) }].slice(-REVLOG_MAX),
     };
     if (!correct && value && (kind === "spell" || kind === "produce" || kind === "dictation")) {
       const slip = classifySpelling(value, ref.word);

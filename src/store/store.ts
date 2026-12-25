@@ -258,7 +258,7 @@ export function sanitizeProgress(v: unknown, datasetId: string): Progress {
       .filter((r): r is RevLogEntry => isObj(r) && typeof r.id === "string" && [1, 2, 3, 4].includes(r.g as number) && num(r.at, 0))
       .map((r) => {
         const entry: RevLogEntry = { id: r.id, g: r.g, at: r.at };
-        if (isObj(r) && ["meaning", "picture", "listen", "spell", "produce", "extend", "dictation"].includes(r.k as string)) entry.k = r.k as QuizKind;
+        if (isObj(r) && ["meaning", "picture", "listen", "spell", "produce", "extend", "dictation", "speak"].includes(r.k as string)) entry.k = r.k as QuizKind;
         if (isObj(r) && num(r.ms, 0, 600000)) entry.ms = Math.round(r.ms as number);
         return entry;
       })

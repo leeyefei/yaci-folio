@@ -11,6 +11,7 @@ import { gradeLoopItem } from "../store/session";
 import { store, useStore, type LoopStage } from "../store/store";
 import { Illustration } from "../ui/Illustration";
 import { Speak } from "../ui/Speak";
+import { ReadAloud, type ReadOutcome } from "../ui/ReadAloud";
 import { TypingRound } from "../ui/TypingRound";
 
 
@@ -131,7 +132,12 @@ function QuizStage({ entries, wordCount, onDone }: { entries: Entry[]; wordCount
   const settings = useStore((s) => s.settings);
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
-  const [right, setRight] = useState(0);
+  const [, setRight] = useState(0);
+  /** pick：先认词义；read：再把每个词读一遍，系统打分 */
+  const [phase, setPhase] = useState<"pick" | "read">("pick");
+  const [readAt, setReadAt] = useState(0);
+  const [readScores, setReadScores] = useState<Array<number | null>>([]);
+  const rightRef = useRef(0);
   const lock = useRef(false);
   const timer = useRef<number | null>(null);
   const shownAt = useRef(Date.now());
@@ -158,20 +164,55 @@ function QuizStage({ entries, wordCount, onDone }: { entries: Entry[]; wordCount
     lock.current = true;
     const correct = id === e.id;
     setPicked(id);
-    if (correct) setRight((r) => r + 1);
+    if (correct) {
+      setRight((r) => r + 1);
+      rightRef.current += 1;
+    }
     if (settings.sfx) void cue(correct ? "correct" : "wrong");
     const ms = Date.now() - shownAt.current;
     gradeLoopItem(atlas, e.id, "meaning", correct, correct ? "" : id, ms);
     timer.current = window.setTimeout(
       () => {
         if (i + 1 >= entries.length) {
-          const total = right + (correct ? 1 : 0);
-          onDone(total / entries.length);
+          setReadAt(0);
+          setReadScores([]);
+          setPhase("read");
         } else setI((prev) => prev + 1);
       },
       correct ? 620 : 1200,
     );
   };
+
+  /** 朗读完一个词：写进记忆曲线，攒分；最后一个读完就交卷。 */
+  const readDone = (out: ReadOutcome) => {
+    const word = entries[readAt];
+    if (word && out.score !== null)
+      gradeLoopItem(atlas, word.id, "speak", out.held, out.heard, 0);
+    const next = [...readScores, out.score];
+    setReadScores(next);
+    if (readAt + 1 >= entries.length) {
+      const measured = next.filter((x): x is number => typeof x === "number" && x > 0);
+      const read = measured.length ? measured.reduce((a, b) => a + b, 0) / measured.length / 100 : 0;
+      const pick = entries.length ? rightRef.current / entries.length : 0;
+      onDone(measured.length ? (pick + read) / 2 : pick);
+    } else setReadAt((n) => n + 1);
+  };
+
+  if (phase === "read") {
+    const word = entries[readAt];
+    if (!word) return null;
+    return (
+      <ReadAloud
+        key={word.id}
+        entry={word}
+        url={atlas.audio(word, settings.accent)}
+        accent={settings.accent}
+        index={readAt}
+        total={entries.length}
+        onDone={readDone}
+      />
+    );
+  }
 
   return (
     <section className="loop-stage">

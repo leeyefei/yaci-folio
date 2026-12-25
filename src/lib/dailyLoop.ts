@@ -7,7 +7,7 @@ import { dayKey } from "../store/store";
  * 认得中文、看得懂语境、能敲出来、能跟着念、能盲听写。
  */
 export const LOOP_STAGES: { k: LoopStage; name: string; desc: string; icon: string }[] = [
-  { k: "quiz", name: "测验", desc: "看词选义，确认今天真的认下来了", icon: "◎" },
+  { k: "quiz", name: "测验", desc: "看词选义，再亲自读一遍，系统打分", icon: "◎" },
   { k: "cloze", name: "填空", desc: "在雅思语境句里把词填回去", icon: "▤" },
   { k: "typing", name: "打字", desc: "看图写词，把手也练熟", icon: "⌨" },
   { k: "sentence", name: "例句", desc: "照着例句打一遍，记用法", icon: "✎" },
