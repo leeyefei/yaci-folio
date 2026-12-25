@@ -3128,13 +3128,14 @@ a:hover .mark,
 .typing-text {
   font: 400 clamp(22px, 3.6vw, 32px) / 1.6 var(--mono);
   letter-spacing: 0.01em;
-  color: var(--ink-4);
+  color: var(--ink-3);
   text-align: left;
   word-break: break-word;
 }
 .typing-text.is-word {
   font: 600 clamp(40px, 8vw, 64px) / 1.2 var(--serif);
   letter-spacing: 0.02em;
+  color: var(--ink-4);
 }
 .typing-text span {
   border-radius: 3px;
@@ -5403,12 +5404,34 @@ a:hover .mark,
   margin: 12vh auto 0;
   text-align: center;
 }
+.loop-steps li .tick {
+  color: var(--sage, #7d9471);
+  flex: none;
+}
+.loop-steps li.is-done .tick {
+  color: var(--sage, #7d9471);
+}
 @media (max-width: 760px) {
   .loop-quiz {
     grid-template-columns: 1fr;
   }
+  .loop-steps {
+    gap: 6px;
+  }
+  .loop-steps li {
+    padding: 5px 7px;
+  }
   .loop-steps b {
     display: none;
+  }
+  .typing-shortcuts {
+    display: none;
+  }
+  .loop-count {
+    display: none;
+  }
+  .loop-top {
+    gap: 8px;
   }
 }
 

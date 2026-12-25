@@ -89,8 +89,9 @@ export function Loop() {
               className={`${loop.cleared[s.k] ? "is-done" : ""} ${i === index ? "is-now" : ""}`}
               title={`${s.name}：${s.desc}`}
             >
-              <span>{loop.cleared[s.k] ? <Check size={13} /> : i + 1}</span>
+              <span>{i + 1}</span>
               <b>{s.name}</b>
+              {loop.cleared[s.k] && <Check className="tick" size={12} aria-hidden="true" />}
             </li>
           ))}
         </ol>
