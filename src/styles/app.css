@@ -4868,3 +4868,108 @@ a:hover .mark,
   text-decoration: underline wavy currentColor;
   text-underline-offset: 4px;
 }
+
+/* ---------- Comeback, exam countdown, weekly check-in ---------- */
+
+.comeback {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 18px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--ochre);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.comeback-title {
+  margin: 0;
+  font: 500 15px/1.4 var(--serif);
+  color: var(--ink);
+}
+
+.comeback-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+.exam-panel .panel-head,
+.test-panel .panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.exam-panel .eyebrow,
+.test-panel .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.exam-days {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.exam-days b {
+  font: 500 24px/1 var(--serif);
+  color: var(--ink);
+  margin-right: 2px;
+}
+
+.exam-line {
+  margin: 10px 0 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.exam-bar {
+  height: 5px;
+  border-radius: 5px;
+  background: var(--paper-2);
+  overflow: hidden;
+}
+
+.exam-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--ochre), var(--terra));
+}
+
+.exam-hint {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+
+.test-last {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.test-text {
+  margin: 10px 0 12px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+/* Exam countdown: date + where to change it, pinned to the card's foot so the
+   panel fills the same height as 今日一词. */
+.exam-panel {
+  display: flex;
+  flex-direction: column;
+}
+.exam-foot {
+  margin: auto 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line, rgba(0, 0, 0, 0.08));
+  font-size: 12px;
+  color: var(--ink-3, #8a8378);
+}

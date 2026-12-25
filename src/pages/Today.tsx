@@ -1,9 +1,10 @@
-import { ArrowRight, Flame, Keyboard, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowRight, CalendarClock, Flame, Keyboard, RotateCcw, Sparkles, Target, Trophy } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { prefetch, useAtlas, useEntry } from "../atlas/context";
 import { go, openWord } from "../lib/router";
 import { cue } from "../lib/sound";
 import { hashSeed } from "../lib/text";
+import { examPlan, tomorrowLoad } from "../lib/insight";
 import { buildSession, masteredCount, todayPlan } from "../store/session";
 import { isMastered } from "../store/srs";
 import { dayKey, store, useStore } from "../store/store";
@@ -13,6 +14,7 @@ import { Ring } from "../ui/Ring";
 
 const Galaxy = lazy(() => import("../galaxy/Galaxy").then((m) => ({ default: m.Galaxy })));
 const PlacementModal = lazy(() => import("../ui/PlacementModal").then((m) => ({ default: m.PlacementModal })));
+const WeeklyTest = lazy(() => import("../ui/WeeklyTest").then((m) => ({ default: m.WeeklyTest })));
 
 const BRAND = `${import.meta.env.BASE_URL}brand`;
 
@@ -72,6 +74,20 @@ export function Today({ paused = false }: { paused?: boolean }) {
   const goal = settings.dailyNew + Math.min(plan.due.length, 60);
   const doneToday = today?.r ?? 0;
   const [placementOpen, setPlacementOpen] = useState(false);
+  const [weeklyOpen, setWeeklyOpen] = useState(false);
+  const exam = useMemo(() => examPlan(atlas, progress, settings, tick), [atlas, progress, settings, tick]);
+  const tomorrow = useMemo(() => tomorrowLoad(progress, tick), [progress, tick]);
+  const lastTest = progress.tests?.length ? progress.tests[progress.tests.length - 1] : null;
+  const testDue = !lastTest || tick - lastTest.at >= 7 * 86_400_000;
+  // A long gap is not a debt to repay: name it, then hand back today's small step.
+  const away = useMemo(() => {
+    const last = (progress.revlog ?? []).reduce((m, r) => Math.max(m, r.at), 0);
+    const days = Object.keys(progress.days).sort();
+    const lastDay = days.length ? Date.parse(`${days[days.length - 1]}T12:00:00`) : 0;
+    const at = Math.max(last, lastDay || 0);
+    if (!at) return 0;
+    return Math.floor((tick - at) / 86_400_000);
+  }, [progress.revlog, progress.days, tick]);
   const mistakeIds = useMemo(() => progress.mistakes.filter((id) => atlas.byId.has(id)), [atlas, progress.mistakes]);
 
   const start = (opts?: { reviewOnly?: boolean; newOnly?: boolean; extra?: number }) => {
@@ -117,6 +133,15 @@ export function Today({ paused = false }: { paused?: boolean }) {
         </p>
         <h1 className="display">{greeting(now.getHours())}，探索者。</h1>
       </header>
+
+      {away >= 3 && !active && (
+        <section className="comeback" role="status">
+          <p className="comeback-title">你回来了。</p>
+          <p className="comeback-text">
+            隔了 {away} 天，记忆还在——只是有些词想再听你念一遍。今天不用补旧账，走完这一小段就好。
+          </p>
+        </section>
+      )}
 
       <section className={`journey ${total === 0 && !active ? "is-clear" : ""}`}>
         <img className="journey-art" src={`${BRAND}/hero.webp`} alt="" fetchPriority="high" />
@@ -199,6 +224,80 @@ export function Today({ paused = false }: { paused?: boolean }) {
       <div className="today-grid">
         <WordOfDay />
 
+        {exam ? (
+          <section className="panel exam-panel">
+            <div className="panel-head">
+              <h3 className="eyebrow">
+                <Target size={14} /> 考试倒计时
+              </h3>
+              <span className="exam-days">
+                <b>{exam.daysLeft}</b> 天
+              </span>
+            </div>
+            <p className="exam-line">
+              目标 {atlas.cefr[settings.exam?.level ?? 5]} · 已备 <b>{exam.learned.toLocaleString()}</b> / {exam.targetWords.toLocaleString()} 词
+            </p>
+            <div className="exam-bar" aria-hidden="true">
+              <i style={{ width: `${Math.round(exam.coverage * 100)}%` }} />
+            </div>
+            <p className="exam-hint">
+              {exam.phase === "exam-week"
+                ? "最后一周：别再学新词，把要忘的复习稳。"
+                : exam.phase === "review"
+                  ? "该背的词都点亮了，剩下的是守住它们。"
+                  : exam.needed <= 60
+                    ? (
+                      <>
+                        还差 <b>{exam.remaining.toLocaleString()}</b> 词，照 <b>{exam.perDay}</b> 个/天 走，来得及。
+                      </>
+                    )
+                    : (
+                      <>
+                        还差 <b>{exam.remaining.toLocaleString()}</b> 词，只剩 <b>{exam.daysLeft}</b> 天。每天 60 个也只能到{" "}
+                        <b>{Math.round(exam.reach * 100)}%</b>——把目标降一档，会更从容。
+                      </>
+                    )}
+            </p>
+            <p className="exam-foot">
+              {exam.phase === "exam-week"
+                ? "这一周不开新词，只复习；考完记得回来改日期。"
+                : `考试日 ${settings.exam?.date ?? ""} · 改目标或日期，去「我的 · 学习设置」。`}
+            </p>
+          </section>
+        ) : (
+          <section className="panel exam-panel is-empty">
+            <div className="panel-head">
+              <h3 className="eyebrow">
+                <CalendarClock size={14} /> 有考试的日子
+              </h3>
+            </div>
+            <p className="exam-hint muted">设一个考试日期，系统会反算每天该学多少、什么时候该停新词。可以在「我的 · 学习设置」里填。</p>
+          </section>
+        )}
+
+        <section className="panel test-panel">
+          <div className="panel-head">
+            <h3 className="eyebrow">
+              <Trophy size={14} /> 本周小测
+            </h3>
+            {lastTest && (
+              <span className="test-last">
+                上次 {lastTest.correct}/{lastTest.n}
+              </span>
+            )}
+          </div>
+          <p className="test-text">
+            {learned === 0
+              ? "先走一段旅程，小测才有题目可抽。"
+              : testDue
+                ? "20 个词，跨你学过的各档难度，冷抽一次——只看“还记得多少”。"
+                : `本周已经测过了，${Math.max(1, 7 - Math.floor((tick - (lastTest?.at ?? tick)) / 86_400_000))} 天后再来也可以。`}
+          </p>
+          <button className="btn btn-ghost" onClick={() => setWeeklyOpen(true)} disabled={learned === 0}>
+            {testDue ? "开始小测 · 约 3 分钟" : "再测一次"} <ArrowRight size={16} />
+          </button>
+        </section>
+
         <section className="panel streak-panel">
           <div className="panel-head">
             <h3 className="eyebrow">这一周</h3>
@@ -230,8 +329,11 @@ export function Today({ paused = false }: { paused?: boolean }) {
               <dd>{mastered.toLocaleString()}</dd>
             </div>
             <div>
-              <dt>全部词汇</dt>
-              <dd>{atlas.count.toLocaleString()}</dd>
+              <dt>明天约</dt>
+              <dd>
+                {tomorrow}
+                <small>词</small>
+              </dd>
             </div>
           </dl>
         </section>
@@ -243,6 +345,11 @@ export function Today({ paused = false }: { paused?: boolean }) {
       {placementOpen && (
         <Suspense fallback={null}>
           <PlacementModal open={placementOpen} onClose={() => setPlacementOpen(false)} />
+        </Suspense>
+      )}
+      {weeklyOpen && (
+        <Suspense fallback={null}>
+          <WeeklyTest open={weeklyOpen} onClose={() => setWeeklyOpen(false)} />
         </Suspense>
       )}
     </div>

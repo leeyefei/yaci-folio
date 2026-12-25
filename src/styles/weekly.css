@@ -1,0 +1,247 @@
+/* ---------- Weekly check-in ---------- */
+
+.weekly-root {
+  position: fixed;
+  inset: 0;
+  z-index: 86;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(10, 14, 26, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: weekly-fade 0.2s var(--ease);
+}
+
+@keyframes weekly-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes weekly-pop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+}
+
+.weekly-dialog {
+  width: min(560px, 100%);
+  max-height: min(86dvh, 720px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px 26px 26px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xl, 22px);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+  animation: weekly-pop 0.3s var(--ease);
+}
+
+.weekly-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.weekly-kicker {
+  font: 600 11.5px/1 var(--mono, mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.weekly-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.weekly-close:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.weekly-progress {
+  height: 3px;
+  margin: 14px 0 22px;
+  border-radius: 3px;
+  background: var(--paper-2);
+  overflow: hidden;
+}
+
+.weekly-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--ochre), var(--terra));
+  transition: width 0.35s var(--ease);
+}
+
+.weekly-stage {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  animation: weekly-pop 0.26s var(--ease);
+}
+
+.weekly-ask {
+  margin: 0;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+}
+
+.weekly-word {
+  margin: 2px 0 0;
+  font: 500 clamp(30px, 6vw, 42px) / 1.15 var(--serif);
+  letter-spacing: 0.01em;
+}
+
+.weekly-ipa {
+  margin: 0;
+  font: 400 13px/1 var(--mono, mono);
+  color: var(--ink-3);
+}
+
+.weekly-options {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weekly-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 15px/1.4 var(--serif);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+
+.weekly-option:hover:not(:disabled) {
+  border-color: var(--ochre);
+  transform: translateY(-1px);
+}
+
+.weekly-option kbd {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: 500 11px/1 var(--mono, mono);
+  color: var(--ink-3);
+}
+
+.weekly-option.is-answer {
+  border-color: var(--green, #5d8a5f);
+  background: var(--green-soft, rgba(93, 138, 95, 0.1));
+}
+
+.weekly-option.is-chosen {
+  border-color: var(--terra);
+  background: var(--terra-soft, rgba(178, 84, 62, 0.1));
+}
+
+.weekly-option.is-dim {
+  opacity: 0.5;
+}
+
+.weekly-option svg {
+  margin-left: auto;
+}
+
+.weekly-foot {
+  margin: 16px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.weekly-result {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 10px 0 4px;
+  text-align: center;
+}
+
+.weekly-result > svg {
+  color: var(--ochre);
+}
+
+.weekly-score {
+  margin: 0;
+  font: 400 40px/1 var(--serif);
+  color: var(--ink);
+}
+
+.weekly-score span {
+  font-size: 18px;
+  color: var(--ink-3);
+}
+
+.weekly-rate {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.weekly-rate .is-up {
+  color: var(--green, #4f7c52);
+}
+
+.weekly-rate .is-down {
+  color: var(--terra);
+}
+
+.weekly-verdict {
+  max-width: 34ch;
+  margin: 6px 0 4px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+.weekly-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+@media (max-width: 520px) {
+  .weekly-root {
+    padding: 14px;
+    align-items: center;
+  }
+
+  .weekly-dialog {
+    padding: 18px 18px 22px;
+    max-height: 88dvh;
+  }
+}

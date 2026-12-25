@@ -1,6 +1,7 @@
 import { Download, FileSpreadsheet, RotateCcw, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAtlas } from "../atlas/context";
+import { busyWindow, curveHeadline, leakWords, paceTrend, retentionCurve, stabilityBuckets } from "../lib/insight";
 import { go } from "../lib/router";
 import { exportAnkiCsv } from "../store/anki";
 import { SPELL_ERROR_LABELS, SPELL_ERROR_TIPS } from "../lib/spelling-errors";
@@ -92,6 +93,16 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
   };
   const maxF = Math.max(1, ...stats.forecast);
   const leeches = useMemo(() => leechIds(progress).size, [progress]);
+  const startLeaks = (ids: string[]) => {
+    const usable = ids.filter((id) => atlas.byId.has(id));
+    if (!usable.length) return;
+    const { settings: current } = store.get();
+    const session = buildSession(atlas, applySpellSetting(atlas, progress, current), current, { ids: usable, reviewOnly: true });
+    if (!session.steps.length) return;
+    store.progress((p) => ({ ...p, session }));
+    go({ page: "learn" });
+  };
+
   const startHardWords = () => {
     const ids = takeLeeches(progress, 10);
     if (!ids.length) return;
@@ -151,6 +162,8 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
       </section>
 
       <HardWords count={leeches} onStart={startHardWords} />
+
+      <Diagnosis progress={progress} onPractice={startLeaks} />
 
       <SpellDiagnosis progress={progress} />
 
@@ -215,6 +228,32 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
                   {l}
                 </button>
               ))}
+            </div>
+          </Field>
+          <Field label="考试日期" hint="填了之后，首页会反算每天该学多少、什么时候该停止加新词。">
+            <div className="exam-set">
+              <input
+                type="date"
+                aria-label="考试日期"
+                value={settings.exam?.date ?? ""}
+                onChange={(e) => {
+                  const date = e.target.value;
+                  if (!date) set({ exam: undefined });
+                  else set({ exam: { date, level: settings.exam?.level ?? 5 } });
+                }}
+              />
+              <div className="segmented">
+                {atlas.cefr.map((l, i) => (
+                  <button
+                    key={l}
+                    className={settings.exam?.level === i ? "is-on" : ""}
+                    disabled={!settings.exam}
+                    onClick={() => settings.exam && set({ exam: { date: settings.exam.date, level: i } })}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
             </div>
           </Field>
           <Field label="目标记忆率" hint="越高复习越频繁。90% 是大多数人的甜点。">
@@ -385,6 +424,110 @@ function SpellDiagnosis({ progress }: { progress: Progress }) {
         ))}
       </ul>
       <p className="muted spell-tip">{SPELL_ERROR_TIPS[top.kind]}</p>
+    </section>
+  );
+}
+
+/** Four numbers that answer "how is my memory actually doing", plus the decay curve. */
+function Diagnosis({ progress, onPractice }: { progress: Progress; onPractice: (ids: string[]) => void }) {
+  const atlas = useAtlas();
+  const now = Date.now();
+  const curve = useMemo(() => retentionCurve(progress.cards, now), [progress.cards, now]);
+  const buckets = useMemo(() => stabilityBuckets(progress.cards), [progress.cards]);
+  const leaks = useMemo(() => leakWords(progress.cards, now, 6), [progress.cards, now]);
+  const weeks = useMemo(() => paceTrend(progress.revlog, now), [progress.revlog, now]);
+  const busy = useMemo(() => busyWindow(progress.revlog), [progress.revlog]);
+  const keep = curveHeadline(curve);
+  const thisWeek = weeks[weeks.length - 1];
+  const speed = useMemo(() => {
+    const a = thisWeek?.pick;
+    // Compare against the earliest week that actually has answers — a learner in
+    // their second week has no "four weeks ago" to beat.
+    const base = weeks.slice(0, -1).find((x) => x.pick > 0);
+    if (!a || !base) return null;
+    return { now: a, delta: Math.round(((a - base.pick) / base.pick) * 100) };
+  }, [thisWeek, weeks]);
+  const total = Object.keys(progress.cards).length;
+  if (!total) return null;
+  const w = 214;
+  const h = 54;
+  const pts = curve.map((c, i) => `${(i / (curve.length - 1)) * w},${h - c.p * h}`).join(" ");
+  return (
+    <section className="panel diagnosis">
+      <div className="panel-head">
+        <h3 className="eyebrow">诊断</h3>
+        <span className="muted">来自你自己的作答记录</span>
+      </div>
+      <div className="diag-curve">
+        <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} role="img" aria-label="遗忘曲线">
+          <polyline points={`0,${h} ${pts} ${w},${h}`} className="diag-curve-area" />
+          <polyline points={pts} className="diag-curve-line" />
+          {curve.map((c, i) => (
+            <circle key={c.day} cx={(i / (curve.length - 1)) * w} cy={h - c.p * h} r={2.4} className="diag-curve-dot" />
+          ))}
+        </svg>
+        <p className="diag-curve-label">
+          <b>{Math.round(keep * 100)}%</b> 的词，一周后还能认出来
+        </p>
+        <p className="diag-curve-axis" aria-hidden="true">
+          {curve.map((c) => (
+            <span key={c.day}>{c.day} 天</span>
+          ))}
+        </p>
+      </div>
+
+      <dl className="diag-grid">
+        <div>
+          <dt>还能记多久</dt>
+          <dd>
+            {buckets.long}
+            <small>个词撑过 3 个月</small>
+          </dd>
+          <p className="muted">
+            {buckets.week} 个还在 7 天内 · {buckets.month + buckets.quarter} 个在一季之内
+          </p>
+        </div>
+        <div>
+          <dt>在漏的词</dt>
+          <dd>
+            {leaks.length ? `${leaks.length} 个词` : "没有"}
+            <small>{leaks.length ? "反复溜走" : "记忆很稳"}</small>
+          </dd>
+          <p className="muted">{leaks.length ? `最滑的是 ${leaks[0].lapses} 次忘掉的词` : "继续保持现在的节奏"}</p>
+        </div>
+        <div>
+          <dt>反应速度</dt>
+          <dd>
+            {speed ? `${(speed.now / 1000).toFixed(1)}s` : "—"}
+            <small>{speed ? (speed.delta <= 0 ? `快了 ${-speed.delta}%` : `慢了 ${speed.delta}%`) : "本周还没答过选择题"}</small>
+          </dd>
+          <p className="muted">选择型题目从读题到作答的中位耗时</p>
+        </div>
+        <div>
+          <dt>最专注的时段</dt>
+          <dd>{busy?.label ?? "—"}</dd>
+          <p className="muted">{busy ? `${Math.round(busy.share * 100)}% 的作答在这里，正确率 ${Math.round(busy.accuracy * 100)}%` : "多答几题就能看出来"}</p>
+        </div>
+      </dl>
+
+      {leaks.length > 0 && (
+        <div className="diag-leaks">
+          <ul>
+            {leaks.slice(0, 6).map((l) => {
+              const ref = atlas.byId.get(l.id);
+              return ref ? (
+                <li key={l.id} lang="en">
+                  {ref.word}
+                  <small>{l.lapses} 次</small>
+                </li>
+              ) : null;
+            })}
+          </ul>
+          <button className="btn btn-ghost" onClick={() => onPractice(leaks.map((l) => l.id))}>
+            <RotateCcw size={16} /> 现在就把它们练一遍
+          </button>
+        </div>
+      )}
     </section>
   );
 }

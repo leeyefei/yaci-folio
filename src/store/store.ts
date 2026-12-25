@@ -77,11 +77,20 @@ export interface Progress {
   placement?: PlacementRecord;
   /** How often each kind of spelling slip happens, so the app can name the pattern. */
   spellErrors?: Partial<Record<SpellError, number>>;
+  /** Weekly retention checks, oldest first. */
+  tests?: TestRecord[];
 }
 
 export type SpellError = "dropped" | "added" | "swapped" | "vowel" | "doubled" | "other";
 
 export const SPELL_ERROR_KINDS: SpellError[] = ["dropped", "added", "swapped", "vowel", "doubled", "other"];
+
+/** One weekly check-in: how many of the sampled words survived a week. */
+export interface TestRecord {
+  at: number;
+  n: number;
+  correct: number;
+}
 
 export interface PlacementRecord {
   at: number;
@@ -107,6 +116,15 @@ export interface Settings {
   ambience: "off" | "stars" | "rain" | "sea" | "forest" | "fire" | "voyage" | "cafe";
   ambienceVolume: number;
   splash: boolean;
+  /** Optional exam goal: a date and the CEFR band the learner is aiming at. */
+  exam?: ExamGoal;
+}
+
+export interface ExamGoal {
+  /** Local date, `YYYY-MM-DD`. */
+  date: string;
+  /** Target CEFR band 0..5. */
+  level: number;
 }
 
 export const defaultSettings: Settings = {
@@ -196,6 +214,14 @@ export function sanitizeProgress(v: unknown, datasetId: string): Progress {
     if (cleanKnown.length) out.known = cleanKnown;
   }
   if (Array.isArray(v.mistakes)) out.mistakes = v.mistakes.filter((x): x is string => typeof x === "string").slice(0, 300);
+  if (Array.isArray(v.tests)) {
+    const tests: TestRecord[] = [];
+    for (const x of v.tests.slice(-52)) {
+      if (isObj(x) && num(x.at, 0) && num(x.n, 1, 100) && num(x.correct, 0, 100))
+        tests.push({ at: Math.round(x.at as number), n: Math.round(x.n as number), correct: Math.round(x.correct as number) });
+    }
+    if (tests.length) out.tests = tests;
+  }
   if (isObj(v.spellErrors)) {
     const clean: Partial<Record<SpellError, number>> = {};
     for (const k of SPELL_ERROR_KINDS) {
@@ -256,6 +282,8 @@ export function sanitizeSettings(v: unknown): Settings {
   if (["off", "stars", "rain", "sea", "forest", "fire", "voyage", "cafe"].includes(v.ambience as string)) s.ambience = v.ambience as Settings["ambience"];
   if (num(v.ambienceVolume, 0, 1)) s.ambienceVolume = v.ambienceVolume as number;
   if (typeof v.splash === "boolean") s.splash = v.splash;
+  if (isObj(v.exam) && typeof v.exam.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.exam.date) && num(v.exam.level, 0, 5))
+    s.exam = { date: v.exam.date, level: Math.round(v.exam.level as number) };
   return s;
 }
 

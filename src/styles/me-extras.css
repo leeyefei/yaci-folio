@@ -627,3 +627,157 @@
   font-size: 12.5px;
   line-height: 1.6;
 }
+
+/* ---------- Diagnosis panel ---------- */
+
+.diagnosis .panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.diag-curve {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin: 12px 0 18px;
+}
+
+.diag-curve svg {
+  width: 214px;
+  height: 54px;
+  overflow: visible;
+}
+
+.diag-curve-area {
+  fill: var(--ochre-soft, rgba(178, 132, 62, 0.12));
+  stroke: none;
+}
+
+.diag-curve-line {
+  fill: none;
+  stroke: var(--ochre);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.diag-curve-dot {
+  fill: var(--ochre);
+}
+
+.diag-curve-label {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.diag-curve-label b {
+  font: 500 18px/1 var(--serif);
+  color: var(--ink);
+}
+
+.diag-curve-axis {
+  display: flex;
+  justify-content: space-between;
+  width: 214px;
+  margin: 0;
+  font: 400 10px/1 var(--mono, mono);
+  color: var(--ink-3);
+}
+
+.diag-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 22px;
+  margin: 0;
+}
+
+.diag-grid dt {
+  font: 600 11px/1 var(--mono, mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.diag-grid dd {
+  margin: 6px 0 2px;
+  font: 400 21px/1.2 var(--serif);
+  color: var(--ink);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.diag-grid dd small {
+  font: 400 11.5px/1.4 var(--sans, sans-serif);
+  color: var(--ink-3);
+}
+
+.diag-grid p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.diag-leaks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.diag-leaks ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diag-leaks li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font: 500 12.5px/1 var(--mono, mono);
+  color: var(--ink-2);
+}
+
+.diag-leaks li small {
+  font-size: 10.5px;
+  color: var(--terra);
+}
+
+/* ---------- Exam goal setting ---------- */
+
+.exam-set {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.exam-set input[type="date"] {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 13px/1.2 var(--sans, sans-serif);
+}
+
+@media (max-width: 520px) {
+  .diag-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
