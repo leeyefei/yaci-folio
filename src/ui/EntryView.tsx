@@ -252,10 +252,15 @@ export function EntryView({
                     <Speak
                       url={exUrls[i] ?? null}
                       text={x.en}
-                      accent={i === 1 && exUrls[1] ? "us" : accent}
+                      accent={accent}
                       size="sm"
                       className="ex-speak"
                     />
+                    {i === 1 && !exUrls[1] && (
+                      <span className="ex-tts" title="本句暂无真人录音，由设备语音合成朗读">
+                        合成
+                      </span>
+                    )}
                   </p>
                   <p className="ex-zh">{x.zh}</p>
                 </li>

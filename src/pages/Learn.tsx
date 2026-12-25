@@ -9,6 +9,7 @@ import { buildExtended } from "../lib/extended";
 import { cue } from "../lib/sound";
 import { go } from "../lib/router";
 import { noteRound, showSponsor } from "../lib/sponsor";
+import { currentLoop, LOOP_STAGES, loopClearedCount, loopDone, nextStage, startLoop } from "../lib/dailyLoop";
 import { accepts, acceptsSentence, spellingsOf } from "../lib/spelling";
 import { gap, normalize } from "../lib/text";
 import { clampSpellInput, clean, same } from "../lib/typing";
@@ -753,6 +754,22 @@ function Feedback({ entry, refw, correct, onNext }: { entry: Entry; refw: WordRe
 
 function Summary({ session }: { session: ActiveSession }) {
   const atlas = useAtlas();
+  const loop = useStore((s) => currentLoop(s.progress));
+  const [countdown, setCountdown] = useState(3);
+  useEffect(() => {
+    // 学完不是结束：把今天的词登记进五关，几秒后自动进入第一关。
+    store.progress((p) => startLoop(p, session.newIds.length ? session.newIds : session.reviewIds));
+    const tick = window.setInterval(() => setCountdown((c) => (c > 0 ? c - 1 : 0)), 1000);
+    const jump = window.setTimeout(() => {
+      // 赞助提示弹出来时先把舞台让给它，别在弹窗底下换页。
+      if (document.querySelector(".sponsor")) return;
+      go({ page: "loop" });
+    }, 3200);
+    return () => {
+      window.clearInterval(tick);
+      window.clearTimeout(jump);
+    };
+  }, [session.id, session.newIds, session.reviewIds]);
   useEffect(() => {
     if (store.get().settings.sfx) void cue("complete");
     // Count this round once it has actually landed, then let the prompt rise a beat later
@@ -817,6 +834,25 @@ function Summary({ session }: { session: ActiveSession }) {
             </li>
           ))}
         </ul>
+        <div className="summary-loop" aria-label="今日五关">
+          <p className="eyebrow">接下来 · 今日五关</p>
+          <ol>
+            {LOOP_STAGES.map((st, i) => (
+              <li key={st.k} className={loop?.cleared[st.k] ? "is-done" : ""}>
+                <span>{loop?.cleared[st.k] ? "✓" : i + 1}</span>
+                <b>{st.name}</b>
+                <small>{st.desc}</small>
+              </li>
+            ))}
+          </ol>
+          <p className="muted">
+            {loopDone(loop)
+              ? "五关已过，今天可以收工。"
+              : countdown > 0
+                ? `${countdown} 秒后自动进入「${LOOP_STAGES.find((x) => x.k === nextStage(loop))?.name ?? "测验"}」（已过 ${loopClearedCount(loop)}/5）`
+                : `已过 ${loopClearedCount(loop)}/5，随时继续。`}
+          </p>
+        </div>
         <p className="summary-note">FSRS 已为每个词排好下次相遇的时间。答错的词，会更早回来。</p>
         <div className="summary-actions">
           {wrong.length > 0 && (
@@ -827,8 +863,11 @@ function Summary({ session }: { session: ActiveSession }) {
           <button className="btn btn-ghost" onClick={() => shareSession(atlas, session)}>
             <Share2 size={18} /> 分享成绩卡
           </button>
-          <button className="btn btn-primary btn-xl" onClick={done} ref={(b) => b?.focus({ preventScroll: true })}>
-            完成 <ArrowRight size={20} />
+          <button className="btn btn-primary btn-xl" onClick={() => go({ page: "loop" })} ref={(b) => b?.focus({ preventScroll: true })}>
+            进入第 1 关 · 测验 <ArrowRight size={20} />
+          </button>
+          <button className="btn btn-ghost" onClick={done}>
+            先歇一下
           </button>
         </div>
       </div>

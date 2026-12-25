@@ -21,6 +21,7 @@ import { Toasts } from "./ui/Toast";
 const AtlasPage = lazy(() => import("./pages/Atlas").then((m) => ({ default: m.AtlasPage })));
 const About = lazy(() => import("./pages/About").then((m) => ({ default: m.About })));
 const Learn = lazy(() => import("./pages/Learn").then((m) => ({ default: m.Learn })));
+const Loop = lazy(() => import("./pages/Loop").then((m) => ({ default: m.Loop })));
 const Me = lazy(() => import("./pages/Me").then((m) => ({ default: m.Me })));
 const Onboarding = lazy(() => import("./pages/Onboarding").then((m) => ({ default: m.Onboarding })));
 const Practice = lazy(() => import("./pages/Practice").then((m) => ({ default: m.Practice })));
@@ -172,6 +173,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
           {route.page === "today" && <Today paused={splash} />}
           {route.page === "atlas" && <AtlasPage route={route} />}
           {route.page === "learn" && <Learn />}
+          {route.page === "loop" && <Loop />}
           {route.page === "practice" && <Practice />}
           {route.page === "me" && <Me privateAvailable={privateAvailable} />}
           {route.page === "about" && <About />}

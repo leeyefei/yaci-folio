@@ -40,6 +40,20 @@ export interface TypingRound {
   accuracy: number;
 }
 
+/** 今日闭环的五个关卡，顺序即推进顺序。 */
+export type LoopStage = "quiz" | "cloze" | "typing" | "sentence" | "dictation";
+
+export interface DailyLoop {
+  /** 本地日期 YYYY-MM-DD，跨天自动重置。 */
+  day: string;
+  /** 今天要过五关的词。 */
+  words: string[];
+  /** 已过关卡的完成时间戳。 */
+  cleared: Partial<Record<LoopStage, number>>;
+  /** 每关的首次正确率 0..1，用于反馈，不参与过关判定。 */
+  scores?: Partial<Record<LoopStage, number>>;
+}
+
 export interface RevLogEntry {
   id: string;
   g: Grade;
@@ -79,6 +93,8 @@ export interface Progress {
   spellErrors?: Partial<Record<SpellError, number>>;
   /** Weekly retention checks, oldest first. */
   tests?: TestRecord[];
+  /** 今天的五关闭环：学完之后逐关推进，五关全过才算今天完成。 */
+  loop?: DailyLoop;
 }
 
 export type SpellError = "dropped" | "added" | "swapped" | "vowel" | "doubled" | "other";
@@ -263,6 +279,32 @@ export function sanitizeProgress(v: unknown, datasetId: string): Progress {
   const s = v.session;
   if (isObj(s) && typeof s.id === "string" && num(s.started, 0) && Array.isArray(s.steps) && num(s.index, 0) && isObj(s.graded) && Array.isArray(s.newIds) && Array.isArray(s.reviewIds))
     out.session = s as unknown as ActiveSession;
+  const lp = v.loop;
+  if (
+    isObj(lp) &&
+    typeof lp.day === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(lp.day) &&
+    Array.isArray(lp.words) &&
+    isObj(lp.cleared)
+  ) {
+    const cleared: DailyLoop["cleared"] = {};
+    for (const k of ["quiz", "cloze", "typing", "sentence", "dictation"] as LoopStage[]) {
+      const at = lp.cleared[k];
+      if (num(at, 0)) cleared[k] = at as number;
+    }
+    const scores: DailyLoop["scores"] = {};
+    if (isObj(lp.scores))
+      for (const k of ["quiz", "cloze", "typing", "sentence", "dictation"] as LoopStage[]) {
+        const sc = lp.scores[k];
+        if (num(sc, 0, 1)) scores[k] = sc as number;
+      }
+    out.loop = {
+      day: lp.day,
+      words: (lp.words as unknown[]).filter((x): x is string => typeof x === "string").slice(0, 60),
+      cleared,
+      scores,
+    };
+  }
   return out;
 }
 

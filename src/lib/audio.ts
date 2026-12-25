@@ -195,7 +195,10 @@ export function createSilenceWavUrl(durationMs = 650): string {
   return url;
 }
 
+let speechGen = 0;
+
 function cancelSpeech() {
+  speechGen++;
   if (typeof window !== "undefined" && "speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }
@@ -216,29 +219,112 @@ export function stopAudio() {
   duck(false);
 }
 
-function speakUtterance(
+/** 嗓音优劣：越靠前越清晰自然，机械/趣味嗓音靠后。 */
+const VOICE_RANK = [
+  /premium/i,
+  /enhanced/i,
+  /natural/i,
+  /google/i,
+  /samantha/i,
+  /ava/i,
+  /allison/i,
+  /susan/i,
+  /flo/i,
+  /eddy/i,
+  /reed/i,
+  /rocko/i,
+  /shelley/i,
+  /grandma/i,
+  /grandpa/i,
+  /karen/i,
+  /serena/i,
+  /moira/i,
+  /tessa/i,
+  /kate/i,
+  /daniel/i,
+  /alex/i,
+  /fred/i,
+];
+
+function scoreVoice(name: string) {
+  const hit = VOICE_RANK.findIndex((re) => re.test(name));
+  return hit === -1 ? VOICE_RANK.length : hit;
+}
+
+function pickVoice(lang: string) {
+  const voices = window.speechSynthesis
+    .getVoices()
+    .filter((v) => v.lang.replace("_", "-") === lang);
+  if (!voices.length) return undefined;
+  return [...voices].sort((a, b) => scoreVoice(a.name) - scoreVoice(b.name))[0];
+}
+
+/** 长句按标点切成小句，逐句朗读并留出气口；整段朗读容易糊成一团。 */
+export function splitForSpeech(text: string, maxLen = 90): string[] {
+  const parts = text
+    .trim()
+    .split(/(?<=[,;:.!?—])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const out: string[] = [];
+  for (const part of parts) {
+    if (part.length <= maxLen) {
+      out.push(part);
+      continue;
+    }
+    // 没有标点的超长片段，按空格就近切
+    let buf = "";
+    for (const w of part.split(/\s+/)) {
+      if (buf && (buf + " " + w).length > maxLen) {
+        out.push(buf);
+        buf = w;
+      } else {
+        buf = buf ? buf + " " + w : w;
+      }
+    }
+    if (buf) out.push(buf);
+  }
+  return out.length ? out : [text.trim()];
+}
+
+function sayOnce(
+  text: string,
+  lang: string,
+  voice: SpeechSynthesisVoice | undefined,
+  rate: number,
+): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang;
+    u.rate = rate;
+    if (voice) u.voice = voice;
+    u.onend = () => resolve();
+    u.onerror = () => resolve();
+    window.speechSynthesis.speak(u);
+  });
+}
+
+async function speakUtterance(
   text: string,
   accent: "uk" | "us",
   rate: number,
 ): Promise<"device" | "unsupported"> {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-    return Promise.resolve("unsupported");
+    return "unsupported";
   }
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = accent === "uk" ? "en-GB" : "en-US";
-  u.rate = rate * 0.95;
-  const voices = window.speechSynthesis
-    .getVoices()
-    .filter((v) => v.lang.replace("_", "-") === u.lang);
-  const best =
-    voices.find((v) => /premium|enhanced|natural|google/i.test(v.name)) ||
-    voices[0];
-  if (best) u.voice = best;
-  return new Promise<"device">((r) => {
-    u.onend = () => r("device");
-    u.onerror = () => r("device");
-    window.speechSynthesis.speak(u);
-  });
+  const lang = accent === "uk" ? "en-GB" : "en-US";
+  const voice = pickVoice(lang);
+  const gen = ++speechGen;
+  // 合成音本身就偏快，再放慢一点更像人念
+  const speakRate = Math.max(0.6, Math.min(1.2, rate * 0.92));
+  const clauses = splitForSpeech(text);
+  for (let i = 0; i < clauses.length; i++) {
+    if (gen !== speechGen) return "device";
+    if (i) await new Promise((r) => setTimeout(r, 240));
+    if (gen !== speechGen) return "device";
+    await sayOnce(clauses[i], lang, voice, speakRate);
+  }
+  return "device";
 }
 
 /** Play a recording, falling back to the device voice. Resolves when playback ends. */

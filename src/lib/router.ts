@@ -5,6 +5,7 @@ export type Route =
   | { page: "today" }
   | { page: "atlas"; topic?: string; level?: string; q?: string; view?: string }
   | { page: "learn" }
+  | { page: "loop" }
   | { page: "practice" }
   | { page: "me" }
   | { page: "about" };
@@ -32,6 +33,7 @@ export function parse(hash: string): Location {
   if (seg[0] === "atlas")
     route = { page: "atlas", topic: params.get("topic") || undefined, level: params.get("level") || undefined, q: params.get("q") || undefined, view: params.get("view") || undefined };
   else if (seg[0] === "learn") route = { page: "learn" };
+  else if (seg[0] === "loop") route = { page: "loop" };
   else if (seg[0] === "practice") route = { page: "practice" };
   else if (seg[0] === "me") route = { page: "me" };
   else if (seg[0] === "about") route = { page: "about" };

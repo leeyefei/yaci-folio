@@ -6,6 +6,7 @@ import { cue } from "../lib/sound";
 import { hashSeed } from "../lib/text";
 import { examPlan, tomorrowLoad } from "../lib/insight";
 import { buildSession, masteredCount, todayPlan } from "../store/session";
+import { currentLoop, LOOP_STAGES, LOOP_STAGE_KEYS, loopClearedCount, loopDone, nextStage } from "../lib/dailyLoop";
 import { isMastered } from "../store/srs";
 import { dayKey, store, useStore } from "../store/store";
 import { Highlight, Pronounce } from "../ui/EntryView";
@@ -70,6 +71,9 @@ export function Today({ paused = false }: { paused?: boolean }) {
   const today = progress.days[dayKey(now)];
   const streak = streakOf(progress.days);
   const active = progress.session && !progress.session.finished ? progress.session : null;
+  const loop = currentLoop(progress);
+  const loopOpen = !!loop && !loopDone(loop);
+  const loopIsDone = !!loop && loopDone(loop);
   const total = plan.due.length + plan.fresh.length;
   const goal = settings.dailyNew + Math.min(plan.due.length, 60);
   const doneToday = today?.r ?? 0;
@@ -143,7 +147,7 @@ export function Today({ paused = false }: { paused?: boolean }) {
         </section>
       )}
 
-      <section className={`journey ${total === 0 && !active ? "is-clear" : ""}`}>
+      <section className={`journey ${total === 0 && !active && !loopOpen ? "is-clear" : ""}`}>
         <img className="journey-art" src={`${BRAND}/hero.jpg`} alt="" fetchPriority="high" />
         <div className="journey-body">
           {active ? (
@@ -170,7 +174,7 @@ export function Today({ paused = false }: { paused?: boolean }) {
                   </>
                 )}
               </h2>
-              <p className="journey-lede">约 {plan.minutes} 分钟。先温故，再知新。</p>
+              <p className="journey-lede">约 {plan.minutes} 分钟。先温故，再知新，最后连过五关。</p>
             </>
           ) : (
             <>
@@ -188,7 +192,11 @@ export function Today({ paused = false }: { paused?: boolean }) {
             </div>
           )}
           <div className="journey-actions">
-            {active || total > 0 ? (
+            {loopOpen ? (
+              <button className="btn btn-primary btn-xl" onClick={() => go({ page: "loop" })}>
+                继续第 {LOOP_STAGE_KEYS.indexOf(nextStage(loop) ?? "quiz") + 1} 关 · {LOOP_STAGES.find((x) => x.k === nextStage(loop))?.name} <ArrowRight size={20} />
+              </button>
+            ) : active || total > 0 ? (
               <button className="btn btn-primary btn-xl" onClick={() => start()}>
                 {active ? "继续旅程" : "开始今天的旅程"} <ArrowRight size={20} />
               </button>
@@ -220,6 +228,23 @@ export function Today({ paused = false }: { paused?: boolean }) {
           </div>
         </div>
       </section>
+
+      {loop && (
+        <section className={`loop-strip ${loopIsDone ? "is-done" : ""}`} aria-label="今日五关进度">
+          <p className="eyebrow">
+            今日五关 · {loopClearedCount(loop)}/{LOOP_STAGE_KEYS.length}
+            {loopIsDone ? " · 已完成" : ""}
+          </p>
+          <ol>
+            {LOOP_STAGES.map((st, i) => (
+              <li key={st.k} className={`${loop.cleared[st.k] ? "is-done" : ""} ${!loop.cleared[st.k] && nextStage(loop) === st.k ? "is-now" : ""}`}>
+                <span>{loop.cleared[st.k] ? "✓" : i + 1}</span>
+                {st.name}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <div className="today-grid">
         <WordOfDay />

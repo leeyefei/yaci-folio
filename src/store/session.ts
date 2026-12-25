@@ -349,3 +349,37 @@ export function sessionStats(s: ActiveSession) {
 }
 
 export const masteredCount = (p: Progress) => Object.values(p.cards).filter(isMastered).length;
+
+/**
+ * 今日闭环里的作答记分：五关没有 session，但同样要落到卡片、错词本和日志上，
+ * 否则“过完五关”只是走过场，记忆里什么都没留下。
+ */
+export function gradeLoopItem(
+  atlas: Atlas,
+  id: string,
+  kind: QuizKind,
+  correct: boolean,
+  value: string,
+  ms = 0,
+): void {
+  const ref = atlas.byId.get(id);
+  if (!ref) return;
+  const { settings } = store.get();
+  const grade = correct ? Rating.Good : Rating.Again;
+  store.progress((p) => {
+    const now = Date.now();
+    const memory = correct
+      ? { ...p, cards: { ...p.cards, [id]: review(p.cards[id], grade, now, settings.retention) } }
+      : { ...p, cards: { ...p.cards, [id]: review(p.cards[id], Rating.Again, now, settings.retention) } };
+    let next: Progress = {
+      ...memory,
+      mistakes: correct ? p.mistakes : [id, ...p.mistakes.filter((x) => x !== id)].slice(0, 300),
+      revlog: [...(p.revlog ?? []), { id, g: grade as Grade, at: now, k: kind, ms: Math.round(Math.min(600000, Math.max(0, ms))) }].slice(-REVLOG_MAX),
+    };
+    if (!correct && value && (kind === "spell" || kind === "produce" || kind === "dictation")) {
+      const slip = classifySpelling(value, ref.word);
+      if (slip) next = { ...next, spellErrors: { ...(next.spellErrors ?? {}), [slip]: (next.spellErrors?.[slip] ?? 0) + 1 } };
+    }
+    return bumpDay(next, { r: 1, c: correct ? 1 : 0 });
+  });
+}
