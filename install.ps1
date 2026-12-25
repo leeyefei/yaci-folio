@@ -27,8 +27,9 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
   }
 }
 
-$nodeMajor = [int](((node -v) -replace "^v", "") -split "\.")[0]
-if ($nodeMajor -lt 20) { Die "Node.js 版本过低：当前 $(node -v)，需要 20 或更高。" }
+$nodeRaw = (node -v).Trim()          # 形如 v22.23.2
+$nodeMajor = [int](($nodeRaw.TrimStart("v") -split "\.")[0])
+if ($nodeMajor -lt 20) { Die "Node.js 版本过低：当前 $nodeRaw，需要 20 或更高。" }
 
 Write-Host ("  git   " + (git --version))
 Write-Host ("  node  " + (node -v))
