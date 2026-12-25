@@ -206,7 +206,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
               <a href="https://www.algolion.cn" target="_blank" rel="noreferrer">
                 www.algolion.cn
               </a>
-              <small>微信扫码 · 领备考资料</small>
+              <small>微信扫码 · 防止走失</small>
             </div>
           </div>
         </footer>
