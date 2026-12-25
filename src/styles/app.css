@@ -2577,6 +2577,35 @@ a:hover .mark,
   }
 }
 
+/* Production quiz: meaning given, word typed back. No illustration — the point is recall. */
+.prompt-produce {
+  width: 100%;
+  max-width: 560px;
+  text-align: center;
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+}
+.produce-zh {
+  font-size: clamp(26px, 4.4vw, 34px);
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+}
+.produce-zh .pos {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.66em;
+  color: var(--ink-3);
+  margin-right: 6px;
+}
+.prompt-produce .cloze {
+  color: var(--ink-2);
+}
+.prompt-produce .speak {
+  margin-top: 2px;
+}
+
 .options {
   list-style: none;
   margin: 0 0 24px;
@@ -4689,4 +4718,53 @@ a:hover .mark,
 }
 .footer-sponsor:hover {
   color: var(--terra-ink);
+}
+
+/* Production typing: one ruled field, no slot count hint. */
+.produce {
+  width: min(100%, 460px);
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+}
+.produce-input {
+  width: 100%;
+  padding: 10px 4px 12px;
+  border: 0;
+  border-bottom: 2px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--serif-en, var(--serif));
+  font-size: clamp(24px, 3.4vw, 32px);
+  text-align: center;
+  letter-spacing: 0.04em;
+  outline: none;
+  border-radius: 0;
+  transition: border-color 0.2s ease;
+}
+.produce-input::placeholder {
+  font-family: var(--serif);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  color: var(--ink-4);
+}
+.produce-input:focus {
+  border-color: var(--terra);
+}
+.produce-input.is-right {
+  border-color: var(--sage, #6f8f6a);
+  color: var(--sage-ink, #4f6f4a);
+}
+.produce-input.is-wrong {
+  border-color: var(--terra);
+  color: var(--terra-ink);
+}
+.produce-answer {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.produce-answer b {
+  font-family: var(--serif-en, var(--serif));
+  font-size: 17px;
+  color: var(--ink);
 }

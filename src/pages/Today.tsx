@@ -24,11 +24,15 @@ function greeting(h: number) {
   return "晚上好";
 }
 
-export function streakOf(days: Record<string, { r: number }>) {
+/** A day counts once the learner has done this many answers — the "minimum viable day". */
+export const MIN_DAY_ANSWERS = 3;
+
+export function streakOf(days: Record<string, { r: number }>, min = MIN_DAY_ANSWERS) {
+  const kept = (k: string) => (days[k]?.r ?? 0) >= min;
   let n = 0;
   const d = new Date();
-  if (!(days[dayKey(d)]?.r > 0)) d.setDate(d.getDate() - 1);
-  while (days[dayKey(d)]?.r > 0) {
+  if (!kept(dayKey(d))) d.setDate(d.getDate() - 1);
+  while (kept(dayKey(d))) {
     n++;
     d.setDate(d.getDate() - 1);
   }
@@ -205,7 +209,7 @@ export function Today({ paused = false }: { paused?: boolean }) {
           <div className="streak-body">
             <Ring value={goal ? doneToday / goal : 0} size={112} stroke={8} tone="terra">
               <b>{doneToday}</b>
-              <small>今日答题</small>
+              <small>{doneToday >= MIN_DAY_ANSWERS && doneToday < goal ? "已保签" : "今日答题"}</small>
             </Ring>
             <ol className="week">
               {week.map((d) => (

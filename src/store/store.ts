@@ -3,7 +3,8 @@ import type { Accent } from "../atlas/types";
 import { idbAvailable, idbGet, idbPut } from "./idb";
 import type { CardState, Grade } from "./srs";
 
-export type QuizKind = "meaning" | "picture" | "listen" | "spell";
+/** Recognition quizzes (meaning/picture/listen/spell) feed `cards`; `produce` feeds `pcards`. */
+export type QuizKind = "meaning" | "picture" | "listen" | "spell" | "produce";
 export type Step = { id: string; kind: "intro" } | { id: string; kind: QuizKind; retry?: boolean; options?: string[] };
 
 export interface ActiveSession {
@@ -39,6 +40,10 @@ export interface RevLogEntry {
   id: string;
   g: Grade;
   at: number;
+  /** Quiz kind that produced this answer; used to calibrate the personal pace baseline. */
+  k?: QuizKind;
+  /** Answer latency in ms, capped on write. */
+  ms?: number;
 }
 
 export const REVLOG_MAX = 5000;
@@ -46,7 +51,14 @@ export const REVLOG_MAX = 5000;
 export interface Progress {
   version: 2;
   datasetId: string;
+  /** Recognition memory: word -> meaning, word -> sound, word -> picture. */
   cards: Record<string, CardState>;
+  /**
+   * Production memory: meaning -> word (typing it back). Kept apart from `cards`
+   * so a word can be "recognised" long before it is "usable"; unlocked only once
+   * the recognition card is stable (see PROD_UNLOCK_STABILITY).
+   */
+  pcards?: Record<string, CardState>;
   bookmarks: string[];
   /** Words explicitly marked "already known / mastered" by the learner. */
   known?: string[];
@@ -151,6 +163,11 @@ export function sanitizeProgress(v: unknown, datasetId: string): Progress {
   const out = emptyProgress(datasetId);
   if (!isObj(v) || v.version !== 2) return out;
   if (isObj(v.cards)) for (const [k, c] of Object.entries(v.cards)) if (validCard(c)) out.cards[k] = c;
+  if (isObj(v.pcards)) {
+    const pcards: Record<string, CardState> = {};
+    for (const [k, c] of Object.entries(v.pcards)) if (validCard(c)) pcards[k] = c;
+    if (Object.keys(pcards).length) out.pcards = pcards;
+  }
   if (Array.isArray(v.bookmarks)) out.bookmarks = v.bookmarks.filter((x): x is string => typeof x === "string").slice(0, 20000);
   if (Array.isArray(v.known)) {
     const cleanKnown = [...new Set(v.known.filter((x): x is string => typeof x === "string"))].slice(0, 20000);
@@ -160,6 +177,12 @@ export function sanitizeProgress(v: unknown, datasetId: string): Progress {
   if (Array.isArray(v.revlog)) {
     const cleanRevlog = v.revlog
       .filter((r): r is RevLogEntry => isObj(r) && typeof r.id === "string" && [1, 2, 3, 4].includes(r.g as number) && num(r.at, 0))
+      .map((r) => {
+        const entry: RevLogEntry = { id: r.id, g: r.g, at: r.at };
+        if (isObj(r) && ["meaning", "picture", "listen", "spell", "produce"].includes(r.k as string)) entry.k = r.k as QuizKind;
+        if (isObj(r) && num(r.ms, 0, 600000)) entry.ms = Math.round(r.ms as number);
+        return entry;
+      })
       .slice(-REVLOG_MAX);
     if (cleanRevlog.length) out.revlog = cleanRevlog;
   }

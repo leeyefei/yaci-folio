@@ -539,3 +539,25 @@
     font-size: 11.5px;
   }
 }
+
+/* Hard-word box: a quiet card, not a warning. */
+.hard-words {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  flex-wrap: wrap;
+  border-left: 3px solid var(--terra);
+}
+.hard-words-text {
+  min-width: 220px;
+  flex: 1;
+}
+.hard-words-text p {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.hard-words .btn {
+  flex: 0 0 auto;
+}

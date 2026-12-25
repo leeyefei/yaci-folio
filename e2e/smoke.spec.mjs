@@ -284,8 +284,10 @@ async function main() {
       await statStrip.waitFor({ state: "visible", timeout: 5_000 });
       const dtCount = await statStrip.locator("dt").count();
       const ddCount = await statStrip.locator("dd").count();
-      assert.equal(dtCount, 5, `Expected 5 <dt> entries in dl.stat-strip, got ${dtCount}`);
-      assert.equal(ddCount, 5, `Expected 5 <dd> entries in dl.stat-strip, got ${ddCount}`);
+      assert.equal(dtCount, 6, `Expected 6 <dt> entries in dl.stat-strip, got ${dtCount}`);
+      assert.equal(ddCount, 6, `Expected 6 <dd> entries in dl.stat-strip, got ${ddCount}`);
+      const labels = await statStrip.locator("dt").allInnerTexts();
+      assert.ok(labels.includes("认得") && labels.includes("会用"), `stat-strip should show 认得/会用, got ${labels.join("/")}`);
 
       const settingsPanel = page.locator("section.panel.settings");
       await settingsPanel.waitFor({ state: "visible", timeout: 5_000 });

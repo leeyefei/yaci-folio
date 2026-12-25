@@ -11,7 +11,7 @@ import { noteRound, showSponsor } from "../lib/sponsor";
 import { accepts, spellingsOf } from "../lib/spelling";
 import { gap, normalize } from "../lib/text";
 import { clampSpellInput } from "../lib/typing";
-import { answer, advance, applySpellSetting, buildSession, gradeFor, sanitizeSession, sessionStats } from "../store/session";
+import { answer, advance, applySpellSetting, buildSession, gradeFor, personalBaseline, sanitizeSession, sessionStats } from "../store/session";
 import { Rating } from "../store/srs";
 import { store, useStore, type ActiveSession, type QuizKind, type Step } from "../store/store";
 import { EntryView, Highlight } from "../ui/EntryView";
@@ -211,7 +211,11 @@ const KIND_LABEL: Record<QuizKind, string> = {
   picture: "看图，补全这句话",
   listen: "听，是哪个词？",
   spell: "拼出这个词",
+  produce: "用英文写出它",
 };
+
+/** Both spell and produce are typed answers that reuse the same slots + input UI. */
+const isTyping = (kind: QuizKind) => kind === "spell" || kind === "produce";
 
 function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; session: ActiveSession; onRetry: () => void }) {
   const atlas = useAtlas();
@@ -232,12 +236,12 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
       if (pending) return;
       const ms = elapsed() * 1000;
       if (correct) {
-        const el = document.querySelector<HTMLElement>(step.kind === "spell" ? ".slots" : `[data-option="${value}"]`);
+        const el = document.querySelector<HTMLElement>(isTyping(step.kind) ? ".slots" : `[data-option="${value}"]`);
         const r = el?.getBoundingClientRect();
         if (r) burst(r.left + r.width / 2, r.top + r.height / 2);
       }
       if (settings.sfx) void cue(correct ? "correct" : "wrong");
-      answer(atlas, step, correct, gradeFor(step.kind, correct, ms, hints > 0), value);
+      answer(atlas, step, correct, gradeFor(step.kind, correct, ms, hints > 0, personalBaseline(store.get().progress)), value, ms);
       if (entry) void play(atlas.audio(entry, settings.accent), entry.w, settings.accent);
     },
     [pending, elapsed, settings, atlas, step, hints, entry],
@@ -257,7 +261,7 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
     if (pending) {
       keys.Enter = next;
       keys[" "] = next;
-    } else if (step.kind !== "spell") {
+    } else if (!isTyping(step.kind)) {
       options.forEach((o, i) => (keys[String(i + 1)] = () => submit(o.id, o.id === ref.id)));
     }
   }
@@ -313,9 +317,12 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
           </div>
         )}
         {step.kind === "spell" && <SpellPrompt entry={entry} refw={ref} hints={hints} onSpeak={focusSpellInput} />}
+        {step.kind === "produce" && <ProducePrompt entry={entry} refw={ref} />}
       </section>
 
-      {step.kind === "spell" ? (
+      {step.kind === "produce" ? (
+        <ProduceInput entry={entry} pending={pending} hints={hints} inputRef={spellInputRef} onHint={() => setHints((h) => Math.min(entry.w.length - 1, h + 1))} onSubmit={(v) => submit(v, accepts(v, entry.w))} />
+      ) : step.kind === "spell" ? (
         <SpellInput entry={entry} pending={pending} hints={hints} inputRef={spellInputRef} onHint={() => setHints((h) => Math.min(entry.w.length - 1, h + 1))} onSubmit={(v) => submit(v, accepts(v, entry.w))} />
       ) : (
         <ul className={`options ${step.kind === "meaning" ? "options-zh" : "options-en"}`}>
@@ -364,6 +371,82 @@ function SpellPrompt({ entry, refw, hints, onSpeak }: { entry: Entry; refw: Word
         <Speak url={atlas.audio(entry, accent)} text={entry.w} accent={accent} size="sm" label="听发音" onPlay={onSpeak} />
       </div>
     </div>
+  );
+}
+
+/** Production quiz: the meaning is given, the learner has to type the word back. */
+function ProducePrompt({ entry }: { entry: Entry; refw: WordRef }) {
+  const atlas = useAtlas();
+  const accent = useStore((s) => s.settings.accent);
+  const sentence = entry.ex[0] ? gap(entry.ex[0].en, entry.w) : null;
+  return (
+    <div className="prompt-produce">
+      <p className="produce-zh">
+        <span className="pos">{entry.senses[0].pos}</span> {entry.senses[0].zh}
+      </p>
+      {sentence && (
+        <p className="cloze cloze-sm" lang="en">
+          {sentence.before}
+          <span className="blank">　　　</span>
+          {sentence.after}
+        </p>
+      )}
+      <Speak url={atlas.audio(entry, accent)} text={entry.w} accent={accent} size="sm" label="听发音" />
+    </div>
+  );
+}
+
+/**
+ * Production input: a plain ruled field instead of letter slots, so the number of
+ * letters is not given away before the learner tries.
+ */
+function ProduceInput({ entry, pending, hints, inputRef, onHint, onSubmit }: { entry: Entry; pending?: { correct: boolean; value: string }; hints: number; inputRef?: React.RefObject<HTMLInputElement | null>; onHint: () => void; onSubmit: (v: string) => void }) {
+  const [value, setValue] = useState("");
+  const fallbackRef = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? fallbackRef;
+  const target = entry.w;
+  const prefix = target.slice(0, hints);
+  useEffect(() => {
+    if (hints && !normalize(value).startsWith(normalize(prefix))) setValue(prefix);
+    input.current?.focus();
+  }, [hints]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = pending ? pending.value : value;
+  const state = pending ? (pending.correct ? " is-right" : " is-wrong") : "";
+  return (
+    <form
+      className="produce"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!pending && value.trim()) onSubmit(value);
+      }}
+    >
+      <input
+        ref={input}
+        className={`produce-input${state}`}
+        value={shown}
+        onChange={(e) => !pending && setValue(clampSpellInput(e.target.value, target))}
+        autoFocus
+        autoCapitalize="off"
+        autoCorrect="off"
+        autoComplete="off"
+        spellCheck={false}
+        enterKeyHint="done"
+        placeholder="在这里写下这个词"
+        aria-label="写出对应的英文单词"
+        readOnly={!!pending}
+      />
+      {pending && !pending.correct && <p className="produce-answer">正确写法：<b lang="en">{target}</b></p>}
+      {!pending && (
+        <div className="spell-actions">
+          <button type="button" className="btn btn-ghost" onClick={onHint} disabled={hints >= target.length - 1}>
+            <Lightbulb size={17} /> 提示首字母
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={!value.trim()}>
+            确认 <kbd>Enter</kbd>
+          </button>
+        </div>
+      )}
+    </form>
   );
 }
 
@@ -454,7 +537,7 @@ function SpellInput({ entry, pending, hints, inputRef, onHint, onSubmit }: { ent
         autoComplete="off"
         spellCheck={false}
         enterKeyHint="done"
-        aria-label={`拼写，${target.length} 个字符`}
+        aria-label={`填写英文单词，${target.length} 个字符`}
         readOnly={!!pending}
       />
       {!pending && (

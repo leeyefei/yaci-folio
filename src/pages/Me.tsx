@@ -1,8 +1,9 @@
 import { Download, FileSpreadsheet, RotateCcw, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAtlas } from "../atlas/context";
+import { go } from "../lib/router";
 import { exportAnkiCsv } from "../store/anki";
-import { applySpellSetting } from "../store/session";
+import { applySpellSetting, buildSession, leechIds, takeLeeches } from "../store/session";
 import { isMastered } from "../store/srs";
 import { clearKnown, dayKey, exportBackup, importBackup, resetProgress, store, useStore, type Settings } from "../store/store";
 import { Heatmap } from "../ui/Heatmap";
@@ -38,7 +39,16 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
       return cards.filter((x) => (i === 0 ? x.due <= end.getTime() : x.due >= start.getTime() && x.due <= end.getTime())).length;
     });
     void now;
-    return { learned: cards.length, mastered: cards.filter(isMastered).length, reviews: r, accuracy: r ? Math.round((c / r) * 100) : 0, minutes: Math.round(t / 60), forecast };
+    const produced = Object.values(progress.pcards ?? {}).filter(isMastered).length;
+    return {
+      learned: cards.length,
+      mastered: cards.filter(isMastered).length,
+      produced,
+      reviews: r,
+      accuracy: r ? Math.round((c / r) * 100) : 0,
+      minutes: Math.round(t / 60),
+      forecast,
+    };
   }, [progress]);
 
   const set = (patch: Partial<Settings>) => store.settings(patch);
@@ -69,6 +79,17 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
     toast(r.ok ? `已恢复 ${r.cards} 个词的记忆` : r.error, r.ok ? "ok" : "warn");
   };
   const maxF = Math.max(1, ...stats.forecast);
+  const leeches = useMemo(() => leechIds(progress).size, [progress]);
+  const startHardWords = () => {
+    const ids = takeLeeches(progress, 10);
+    if (!ids.length) return;
+    const { settings: current } = store.get();
+    const tidied = applySpellSetting(atlas, progress, current);
+    const session = buildSession(atlas, tidied, current, { ids, reviewOnly: true });
+    if (!session.steps.length) return;
+    store.progress((p) => ({ ...p, session }));
+    go({ page: "learn" });
+  };
 
   return (
     <div className="page me">
@@ -90,8 +111,12 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
           <dd>{stats.learned.toLocaleString()}</dd>
         </div>
         <div>
-          <dt>长期记住</dt>
+          <dt>认得</dt>
           <dd>{stats.mastered.toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt>会用</dt>
+          <dd>{stats.produced.toLocaleString()}</dd>
         </div>
         <div>
           <dt>首次正确率</dt>
@@ -112,6 +137,8 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
       <section className="panel starlight-panel">
         <Heatmap days={progress.days} />
       </section>
+
+      <HardWords count={leeches} onStart={startHardWords} />
 
       <div className="me-grid">
         <section className="panel">
@@ -311,5 +338,23 @@ function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boole
       <input type="checkbox" role="switch" checked={on} onChange={(e) => set(e.target.checked)} />
       <span className="switch" aria-hidden="true" />
     </label>
+  );
+}
+
+/** Words that keep slipping out of memory: parked here instead of clogging the daily queue. */
+function HardWords({ count, onStart }: { count: number; onStart: () => void }) {
+  if (!count) return null;
+  return (
+    <section className="panel hard-words">
+      <div className="hard-words-text">
+        <h3 className="eyebrow">难词盒</h3>
+        <p className="muted">
+          有 {count} 个词反复忘。它们已经暂时退出每日队列，换个方式再见一次，往往就想起来了。
+        </p>
+      </div>
+      <button className="btn btn-primary" onClick={onStart}>
+        专项复习 · 最多 10 词
+      </button>
+    </section>
   );
 }

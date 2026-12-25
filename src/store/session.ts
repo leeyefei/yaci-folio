@@ -6,10 +6,35 @@ import { bumpDay, dayKey, REVLOG_MAX, store, type ActiveSession, type Progress, 
 
 export function dueIds(p: Progress, now = Date.now()) {
   const known = p.known?.length ? new Set(p.known) : null;
+  const leech = leechIds(p);
   return Object.entries(p.cards)
-    .filter(([id, c]) => c.due <= now && !known?.has(id))
+    .filter(([id, c]) => c.due <= now && !known?.has(id) && !leech.has(id))
     .sort((a, b) => a[1].due - b[1].due)
     .map(([id]) => id);
+}
+
+/** Recognition must be this stable (days) before the word may be asked for in production. */
+export const PROD_UNLOCK_STABILITY = 7;
+/** Cards that keep lapsing stop occupying the daily queue and move to the hard-word box. */
+export const LEECH_LAPSES = 4;
+/** How many production steps a single session may contain, so load never explodes. */
+const PROD_PER_SESSION = 12;
+
+/**
+ * Words stuck in a lapse loop: four or more failures and still not stably learned.
+ * Pulling them out of the daily queue is what stops the "same ten words forever" feeling.
+ */
+export function leechIds(p: Progress): Set<string> {
+  const out = new Set<string>();
+  for (const [id, c] of Object.entries(p.cards)) {
+    if (c.lapses >= LEECH_LAPSES && (c.st !== 2 || c.s < PROD_UNLOCK_STABILITY)) out.add(id);
+  }
+  return out;
+}
+
+/** Words the hard-word box may feed into a dedicated practice session. */
+export function takeLeeches(p: Progress, limit = 10): string[] {
+  return [...leechIds(p)].slice(0, limit);
 }
 
 export function newToday(p: Progress, now = Date.now()) {
@@ -107,11 +132,22 @@ export function buildSession(
   const quiz = (id: string, salt: number): Step => {
     const ref = atlas.byId.get(id)!;
     const kind = quizKind(ref, p, s, seed + salt);
-    return { id, kind, options: kind === "spell" ? undefined : distractors(atlas, ref, kind, seed + salt) };
+    return { id, kind, options: kind === "spell" || kind === "produce" ? undefined : distractors(atlas, ref, kind, seed + salt) };
   };
   // Reviews first while attention is fresh, then new words in small groups:
   // meet five, then recall those five in a different order.
   reviewIds.forEach((id, i) => steps.push(quiz(id, i)));
+  // Production queue: words already recognised stably get asked the other way round
+  // (meaning -> spelling it back). Capped so a long absence never doubles the day.
+  if (!opts?.newOnly) {
+    const now = Date.now();
+    const prodIds = (validIds ?? Object.keys(p.cards))
+      .filter((id) => atlas.byId.has(id) && (p.cards[id]?.s ?? 0) >= PROD_UNLOCK_STABILITY)
+      .sort((a, b) => (p.pcards?.[a]?.due ?? 0) - (p.pcards?.[b]?.due ?? 0))
+      .filter((id) => (p.pcards?.[id]?.due ?? 0) <= now)
+      .slice(0, PROD_PER_SESSION);
+    prodIds.forEach((id) => steps.push({ id, kind: "produce" }));
+  }
   for (let g = 0; g < newIds.length; g += 5) {
     const group = newIds.slice(g, g + 5);
     group.forEach((id) => steps.push({ id, kind: "intro" }));
@@ -119,6 +155,9 @@ export function buildSession(
   }
   return { id: `s${seed}`, started: seed, steps, index: 0, graded: {}, newIds, reviewIds };
 }
+
+/** How many words the learner can recognise vs. actually produce. */
+export const productionCount = (p: Progress) => Object.values(p.pcards ?? {}).filter(isMastered).length;
 
 /**
  * When spelling quizzes are disabled, rewrite remaining un-answered "spell" steps
@@ -179,18 +218,54 @@ export function sanitizeSession(atlas: Atlas, sess: ActiveSession): ActiveSessio
   return { ...sess, steps, index, pending, finished, newIds, reviewIds };
 }
 
-export function gradeFor(kind: QuizKind, correct: boolean, ms: number, hinted: boolean): Grade {
+/** Written answers take longer than picking one; both groups get their own pace baseline. */
+const PACED_KINDS = new Set<QuizKind>(["spell", "produce"]);
+
+/** Cold-start pace (ms) used until the learner has enough of their own data. */
+const DEFAULT_PACE: Record<"pick" | "write", number> = { pick: 5200, write: 13000 };
+
+const median = (xs: number[]) => {
+  if (!xs.length) return 0;
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = s.length >> 1;
+  return s.length % 2 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2);
+};
+
+/**
+ * Personal pace baseline: the median answer latency of the learner's last answers,
+ * split into "pick one" and "write it" groups. Replaces the old hard-coded秒数 so a
+ * slow-but-correct beginner is not punished as if they were an expert.
+ */
+export function personalBaseline(p: Progress): { pick: number; write: number } {
+  const pick: number[] = [];
+  const write: number[] = [];
+  const log = p.revlog ?? [];
+  for (let i = log.length - 1; i >= 0 && (pick.length < 40 || write.length < 40); i--) {
+    const r = log[i];
+    if (!r.ms || !r.k) continue;
+    if (r.g === Rating.Again) continue; // failures say nothing about fluent pace
+    (PACED_KINDS.has(r.k) ? write : pick).push(Math.min(60000, r.ms));
+  }
+  return {
+    pick: pick.length >= 8 ? median(pick) : DEFAULT_PACE.pick,
+    write: write.length >= 8 ? median(write) : DEFAULT_PACE.write,
+  };
+}
+
+export function gradeFor(kind: QuizKind, correct: boolean, ms: number, hinted: boolean, baseline?: { pick: number; write: number }): Grade {
   if (!correct) return Rating.Again;
   if (hinted) return Rating.Hard;
-  const slow = kind === "spell" ? 20000 : 9000;
-  const fast = kind === "spell" ? 6000 : 2500;
+  const base = baseline ?? DEFAULT_PACE;
+  const mid = PACED_KINDS.has(kind) ? base.write : base.pick;
+  const fast = Math.max(1200, Math.round(mid * 0.5));
+  const slow = Math.max(fast + 1000, Math.round(mid * 1.7));
   if (ms > slow) return Rating.Hard;
-  if (ms < fast && kind === "spell") return Rating.Easy;
+  if (ms < fast && PACED_KINDS.has(kind)) return Rating.Easy;
   return Rating.Good;
 }
 
 /** Apply an answer. Only the first attempt for a word in a session updates memory and stats. */
-export function answer(atlas: Atlas, step: Step & { kind: QuizKind }, correct: boolean, grade: Grade, value: string) {
+export function answer(atlas: Atlas, step: Step & { kind: QuizKind }, correct: boolean, grade: Grade, value: string, ms = 0) {
   const { settings } = store.get();
   store.progress((p) => {
     const sess = p.session;
@@ -199,10 +274,13 @@ export function answer(atlas: Atlas, step: Step & { kind: QuizKind }, correct: b
     const first = !(step.id in sess.graded) && !step.retry;
     if (first) {
       const now = Date.now();
-      const revlog = [...(next.revlog ?? []), { id: step.id, g: grade, at: now }].slice(-REVLOG_MAX);
+      const revlog = [...(next.revlog ?? []), { id: step.id, g: grade, at: now, k: step.kind, ms: Math.round(Math.min(600000, Math.max(0, ms))) }].slice(-REVLOG_MAX);
+      const production = step.kind === "produce";
+      const memory = production
+        ? { ...next, pcards: { ...(next.pcards ?? {}), [step.id]: review(next.pcards?.[step.id], grade, now, settings.retention) } }
+        : { ...next, cards: { ...next.cards, [step.id]: review(p.cards[step.id], grade, now, settings.retention) } };
       next = {
-        ...next,
-        cards: { ...next.cards, [step.id]: review(p.cards[step.id], grade, now, settings.retention) },
+        ...memory,
         session: { ...next.session!, graded: { ...sess.graded, [step.id]: grade } },
         mistakes: correct ? next.mistakes : [step.id, ...next.mistakes.filter((x) => x !== step.id)].slice(0, 300),
         revlog,
@@ -215,7 +293,8 @@ export function answer(atlas: Atlas, step: Step & { kind: QuizKind }, correct: b
       const retries = steps.filter((x) => x.id === step.id && "retry" in x && x.retry).length;
       if (retries < 2) {
         const ref = atlas.byId.get(step.id)!;
-        const kind: QuizKind = step.kind === "meaning" ? (ref.media & MEDIA.img ? "picture" : "listen") : "meaning";
+        const kind: QuizKind =
+          step.kind === "produce" ? "meaning" : step.kind === "meaning" ? (ref.media & MEDIA.img ? "picture" : "listen") : "meaning";
         const at = Math.min(steps.length, sess.index + 4);
         steps.splice(at, 0, { id: step.id, kind, retry: true, options: distractors(atlas, ref, kind, Date.now()) });
         next = { ...next, session: { ...next.session!, steps } };
