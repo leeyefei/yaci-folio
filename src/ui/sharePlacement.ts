@@ -285,7 +285,7 @@ export async function renderPlacementCard(result: PlacementResult, date = new Da
     ctx.fill();
 
     // Fill
-    const pct = Math.max(0, Math.min(1, lv.mastery));
+    const pct = lv.count === 0 ? 0 : Math.max(0, Math.min(1, lv.mastery));
     if (pct > 0) {
       const fillW = Math.max(22, barW * pct);
       const grad = ctx.createLinearGradient(barX, 0, barX + fillW, 0);
@@ -297,8 +297,8 @@ export async function renderPlacementCard(result: PlacementResult, date = new Da
     }
     ctx.restore();
 
-    // Percentage on right
-    const pctText = `${Math.round(pct * 100)}%`;
+    // Percentage on right; an unprobed band shows a dash rather than a false 0%.
+    const pctText = lv.count === 0 ? "—" : `${Math.round(pct * 100)}%`;
     ctx.fillStyle = pct >= 0.7 ? "#F2EBDD" : "rgba(242, 235, 221, 0.6)";
     ctx.font = `600 24px ${MONO}`;
     ctx.textAlign = "right";

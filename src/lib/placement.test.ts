@@ -4,12 +4,18 @@ import type { Atlas, WordRef } from "../atlas/types";
 import { MEDIA } from "../atlas/types";
 import {
   CEFR_CODES,
-  PLACEMENT_TOTAL,
-  WORDS_PER_LEVEL,
-  pickPlacementWords,
-  scorePlacement,
-  type PlacementAnswer,
-  type PlacementItem,
+  MAX_ROUNDS,
+  OPTIONS_PER_ITEM,
+  PLACEMENT_MAX_ITEMS,
+  PRODUCE_ITEMS,
+  ROUND_SIZE,
+  createPlacement,
+  matchesHeadword,
+  placementQuestion,
+  recordPlacement,
+  summarizePlacement,
+  type PlacementQuestion,
+  type PlacementState,
 } from "./placement";
 
 function makeAtlas(words: WordRef[]): Atlas {
@@ -39,165 +45,162 @@ function makeAtlas(words: WordRef[]): Atlas {
   };
 }
 
-function makeRichAtlas(): Atlas {
+/** Eight clean illustrated words per band, all unique headwords and glosses. */
+function makeAtlas6(): Atlas {
   const words: WordRef[] = [];
   let order = 0;
   for (let cefr = 0; cefr < 6; cefr++) {
-    // 6 clean illustrated words across varied topics
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 8; i++) {
       words.push({
-        id: `c${cefr}_clean_${i}`,
-        word: `${["apple", "river", "orbit", "prism", "lucid", "zephyr"][cefr]}${String.fromCharCode(97 + i)}`,
-        zh: `n. 测试词${cefr}_${i}`,
-        ipa: `/test${i}/`,
+        id: `c${cefr}_${i}`,
+        word: `w${cefr}x${i}ord`,
+        zh: `n. 释义${cefr}-${i}`,
+        ipa: `/w${cefr}${i}/`,
         cefr,
         topic: i % 4,
         media: MEDIA.img | MEDIA.uk,
         order: order++,
       });
     }
-    // 2 unillustrated or multi-word entries that should be deprioritized
-    words.push({
-      id: `c${cefr}_phrase`,
-      word: "day off",
-      zh: "n. 休息日",
-      ipa: "/deɪ ɒf/",
-      cefr,
-      topic: 0,
-      media: MEDIA.img,
-      order: order++,
-    });
-    words.push({
-      id: `c${cefr}_noimg`,
-      word: "plainword",
-      zh: "n. 无图词",
-      ipa: "/pleɪn/",
-      cefr,
-      topic: 1,
-      media: 0,
-      order: order++,
-    });
   }
   return makeAtlas(words);
 }
 
-function buildItems(byLevel: PlacementAnswer[]): PlacementItem[] {
-  const items: PlacementItem[] = [];
-  byLevel.forEach((answer, cefr) => {
-    for (let i = 0; i < WORDS_PER_LEVEL; i++) {
-      items.push({ cefr, answer });
-    }
-  });
-  return items;
+/** Play the whole test, deciding each answer from the question. */
+function play(atlas: Atlas, decider: (q: PlacementQuestion, n: number) => boolean, seed = 20261225) {
+  let state: PlacementState = createPlacement(seed);
+  const questions: PlacementQuestion[] = [];
+  for (let n = 0; n < PLACEMENT_MAX_ITEMS + 5 && state.stage !== "done"; n++) {
+    const q = placementQuestion(atlas, state);
+    assert.ok(q, "the test must keep producing questions until it is done");
+    questions.push(q);
+    state = recordPlacement(state, q, decider(q, n));
+  }
+  return { state, questions };
 }
 
-test("pickPlacementWords deterministically selects 18 words ordered A1 -> C2 across all 6 levels", () => {
-  const atlas = makeRichAtlas();
-  const a = pickPlacementWords(atlas, 42);
-  const b = pickPlacementWords(atlas, 42);
-  const c = pickPlacementWords(atlas, 999);
+test("placement questions are deterministic per seed and vary across seeds", () => {
+  const atlas = makeAtlas6();
+  const a = play(atlas, () => true, 7).questions.map((q) => q.id);
+  const b = play(atlas, () => true, 7).questions.map((q) => q.id);
+  const c = play(atlas, () => true, 99).questions.map((q) => q.id);
+  assert.deepEqual(a, b);
+  assert.notDeepEqual(a, c);
+});
 
-  assert.equal(a.length, PLACEMENT_TOTAL);
-  assert.deepEqual(
-    a.map((w) => w.id),
-    b.map((w) => w.id),
-    "same seed must produce identical word sequence",
-  );
-  assert.notDeepEqual(
-    a.map((w) => w.id),
-    c.map((w) => w.id),
-    "different seeds should produce different selections",
-  );
-
-  // Ordered smoothly A1 (0) -> C2 (5), 3 words per band, all unique IDs.
-  assert.equal(new Set(a.map((w) => w.id)).size, PLACEMENT_TOTAL);
-  assert.deepEqual(
-    a.map((w) => w.cefr),
-    [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5],
-  );
-
-  // Prefers illustrated clean single headwords over phrases and unillustrated words.
-  for (const w of a) {
-    assert.ok((w.media & MEDIA.img) !== 0, `${w.id} should be illustrated`);
-    assert.match(w.word, /^[A-Za-z]{3,14}$/, `${w.word} should be a clean single headword`);
-  }
-
-  // Within each level of 3 words, prefers distinct topics.
-  for (let lv = 0; lv < 6; lv++) {
-    const band = a.slice(lv * 3, lv * 3 + 3);
-    assert.equal(new Set(band.map((w) => w.topic)).size, 3);
+test("recognition items offer four distinct glosses, exactly one of which is correct", () => {
+  const atlas = makeAtlas6();
+  let state = createPlacement(3);
+  for (let i = 0; i < ROUND_SIZE; i++) {
+    const q = placementQuestion(atlas, state);
+    assert.ok(q?.options);
+    assert.equal(q.options.length, OPTIONS_PER_ITEM);
+    assert.equal(new Set(q.options).size, OPTIONS_PER_ITEM);
+    assert.equal(q.options.filter((o) => o === q.zh).length, 1);
+    // Distractors come from the same band when the band has enough words.
+    for (const option of q.options) assert.match(option, new RegExp(`释义${q.cefr}-`));
+    state = recordPlacement(state, q, true);
   }
 });
 
-test("pickPlacementWords gracefully handles sparse atlases without duplicating words", () => {
-  const sparse = makeAtlas([
-    { id: "a1_1", word: "sun", zh: "n. 太阳", ipa: "/sʌn/", cefr: 0, topic: 0, media: 0, order: 0 },
-    { id: "c2_1", word: "arcane", zh: "adj. 晦涩的", ipa: "/ɑːˈkeɪn/", cefr: 5, topic: 0, media: MEDIA.img, order: 1 },
-  ]);
-  const picked = pickPlacementWords(sparse, 7);
+test("answering every round correctly climbs B1 -> C2 and stops there", () => {
+  const atlas = makeAtlas6();
+  const { state, questions } = play(atlas, () => true);
+  const recognition = questions.filter((q) => q.kind === "recognize");
   assert.deepEqual(
-    picked.map((w) => w.id),
-    ["a1_1", "c2_1"],
+    recognition.map((q) => q.cefr),
+    [2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5],
   );
+  assert.equal(state.stage, "done");
+  assert.equal(state.ceiling, 5);
+  assert.equal(questions.filter((q) => q.kind === "produce").length, PRODUCE_ITEMS);
+  assert.ok(questions.length <= PLACEMENT_MAX_ITEMS);
 });
 
-test("scorePlacement rates all-know as C2 with full mastery and ceiling vocabulary", () => {
-  const res = scorePlacement(buildItems(["know", "know", "know", "know", "know", "know"]), 7298);
-  assert.equal(res.cefrLevel, 5);
-  assert.equal(res.cefrCode, "C2");
-  assert.equal(res.startLevel, 5);
-  assert.equal(res.startCode, "C2");
-  assert.equal(res.estimatedVocab, 7298);
-  assert.equal(res.overallMastery, 1);
-  assert.ok(res.levels.every((l) => l.mastery === 1 && l.know === 3));
+test("missing every round drops to A1 and converges immediately", () => {
+  const atlas = makeAtlas6();
+  const { state, questions } = play(atlas, () => false);
+  const levels = questions.filter((q) => q.kind === "recognize").map((q) => q.cefr);
+  assert.deepEqual(levels, [2, 2, 2, 1, 1, 1, 0, 0, 0]);
+  assert.equal(state.stage, "done");
+  assert.equal(state.ceiling, 0);
 });
 
-test("scorePlacement rates all-unknown as A1 with startLevel 0 and sensible floor", () => {
-  const res = scorePlacement(buildItems(["unknown", "unknown", "unknown", "unknown", "unknown", "unknown"]), 7298);
-  assert.equal(res.cefrLevel, 0);
-  assert.equal(res.cefrCode, "A1");
-  assert.equal(res.startLevel, 0);
-  assert.equal(res.startCode, "A1");
-  assert.ok(res.estimatedVocab >= 200 && res.estimatedVocab <= 400);
-  assert.equal(res.overallMastery, 0);
-  assert.ok(res.levels.every((l) => l.mastery === 0 && l.unknown === 3));
+test("a pass then a miss converges on the passed band instead of oscillating", () => {
+  const atlas = makeAtlas6();
+  // Pass B1 (2 of 3), fail B2 (1 of 3): the staircase would revisit B1, so it stops at B1.
+  const { state, questions } = play(atlas, (q, n) => {
+    if (q.cefr === 2) return n % ROUND_SIZE !== 2;
+    return n % ROUND_SIZE === 0;
+  });
+  const levels = questions.filter((q) => q.kind === "recognize").map((q) => q.cefr);
+  assert.deepEqual(levels, [2, 2, 2, 3, 3, 3]);
+  assert.equal(state.ceiling, 2);
+  assert.equal(state.stage, "done");
 });
 
-test("scorePlacement with A1-B1 known and B2-C2 unknown recommends startLevel B2", () => {
-  const res = scorePlacement(buildItems(["know", "know", "know", "unknown", "unknown", "unknown"]), 7298);
-  assert.equal(res.cefrCode, "B1");
-  assert.equal(res.cefrLevel, 2);
-  assert.equal(res.startLevel, 3);
-  assert.equal(res.startCode, "B2");
-  assert.ok(res.estimatedVocab > 2500 && res.estimatedVocab < 4200);
+test("the staircase never exceeds MAX_ROUNDS rounds of recognition", () => {
+  const atlas = makeAtlas6();
+  const { questions } = play(atlas, (_q, n) => n % 2 === 0);
+  const rounds = questions.filter((q) => q.kind === "recognize").length / ROUND_SIZE;
+  assert.ok(rounds <= MAX_ROUNDS, `got ${rounds} rounds`);
 });
 
-test("scorePlacement weights fuzzy at 0.45 and applies the 70% startLevel threshold", () => {
-  const items: PlacementItem[] = [
-    // A1: 2 know + 1 fuzzy => (2 + 0.45) / 3 = 0.8167 >= 0.70 (solid)
-    { cefr: 0, answer: "know" },
-    { cefr: 0, answer: "know" },
-    { cefr: 0, answer: "fuzzy" },
-    // A2: 1 know + 2 fuzzy => (1 + 0.90) / 3 = 0.6333 < 0.70 (recommended start!)
-    { cefr: 1, answer: "know" },
-    { cefr: 1, answer: "fuzzy" },
-    { cefr: 1, answer: "fuzzy" },
-    // B1..C2 unknown
-    ...Array.from({ length: 12 }, (_, i) => ({ cefr: 2 + Math.floor(i / 3), answer: "unknown" as const })),
-  ];
-  const res = scorePlacement(items, 7298);
-  assert.ok(Math.abs(res.levels[0].mastery - 2.45 / 3) < 1e-6);
-  assert.ok(Math.abs(res.levels[1].mastery - 1.9 / 3) < 1e-6);
-  assert.equal(res.startLevel, 1);
-  assert.equal(res.startCode, "A2");
+test("production probes run at the estimated band and end after PRODUCE_ITEMS", () => {
+  const atlas = makeAtlas6();
+  const { state, questions } = play(atlas, () => true);
+  const produce = questions.filter((q) => q.kind === "produce");
+  assert.equal(produce.length, PRODUCE_ITEMS);
+  assert.ok(produce.every((q) => q.cefr === 5));
+  assert.ok(produce.every((q) => q.options === undefined));
+  assert.equal(state.asked.length, questions.length);
+  assert.equal(new Set(state.asked).size, state.asked.length);
 });
 
-test("scorePlacement vocabulary estimate scales monotonically and caps cleanly at ~8500", () => {
-  const low = scorePlacement(buildItems(["know", "unknown", "unknown", "unknown", "unknown", "unknown"]), 12000);
-  const mid = scorePlacement(buildItems(["know", "know", "know", "fuzzy", "unknown", "unknown"]), 12000);
-  const high = scorePlacement(buildItems(["know", "know", "know", "know", "know", "know"]), 12000);
+test("summarizePlacement keeps level, vocabulary and production in sync with performance", () => {
+  const atlas = makeAtlas6();
+  const strong = summarizePlacement(play(atlas, () => true).state, atlas.count);
+  const weak = summarizePlacement(play(atlas, () => false).state, atlas.count);
 
-  assert.ok(low.estimatedVocab < mid.estimatedVocab);
-  assert.ok(mid.estimatedVocab < high.estimatedVocab);
-  assert.equal(high.estimatedVocab, 8500);
+  assert.equal(strong.cefrCode, "C2");
+  assert.equal(strong.startCode, "C2");
+  assert.ok(strong.estimatedVocab >= atlas.count);
+  assert.equal(strong.production.correct, PRODUCE_ITEMS);
+  assert.equal(strong.production.rate, 1);
+
+  assert.equal(weak.cefrCode, "A1");
+  assert.equal(weak.startCode, "A1");
+  assert.ok(weak.estimatedVocab > 0 && weak.estimatedVocab <= 400);
+  assert.equal(weak.production.rate, 0);
+
+  assert.ok(weak.estimatedVocab < strong.estimatedVocab);
+  assert.ok(weak.overallMastery < strong.overallMastery);
+});
+
+test("production can be weak while recognition is strong — the two are reported apart", () => {
+  const atlas = makeAtlas6();
+  const { state } = play(atlas, (q) => q.kind === "recognize");
+  const result = summarizePlacement(state, atlas.count);
+  assert.equal(result.cefrCode, "C2");
+  assert.equal(result.production.asked, PRODUCE_ITEMS);
+  assert.equal(result.production.correct, 0);
+  assert.equal(result.production.rate, 0);
+});
+
+test("summarizePlacement smooths unmeasured bands instead of reading them as zero", () => {
+  const atlas = makeAtlas6();
+  const { state } = play(atlas, () => true);
+  const result = summarizePlacement(state, 7298);
+  // A1/A2 were never probed, yet they must not drag the estimate to zero.
+  assert.equal(result.levels[0].count, 0);
+  assert.equal(result.levels[0].mastery, 0, "raw band accuracy stays honest");
+  assert.ok(result.estimatedVocab > 6800, `got ${result.estimatedVocab}`);
+});
+
+test("matchesHeadword ignores case, padding and punctuation but not spelling", () => {
+  assert.ok(matchesHeadword("  Thursday ", "thursday"));
+  assert.ok(matchesHeadword("thursday.", "Thursday"));
+  assert.ok(matchesHeadword("day  off", "day off"));
+  assert.ok(!matchesHeadword("thursdy", "thursday"));
+  assert.ok(!matchesHeadword("", "thursday"));
 });

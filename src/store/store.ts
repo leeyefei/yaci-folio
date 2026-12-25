@@ -69,6 +69,18 @@ export interface Progress {
   mistakes: string[];
   /** Compact FSRS review log, capped at the latest 5,000 entries. */
   revlog?: RevLogEntry[];
+  /** Latest placement test measurement, kept so a later retest can show progress. */
+  placement?: PlacementRecord;
+}
+
+export interface PlacementRecord {
+  at: number;
+  /** Estimated CEFR band 0..5. */
+  level: number;
+  /** Estimated vocabulary size. */
+  vocab: number;
+  /** Production probe hit rate 0..1. */
+  prod: number;
 }
 
 export interface Settings {
@@ -174,6 +186,13 @@ export function sanitizeProgress(v: unknown, datasetId: string): Progress {
     if (cleanKnown.length) out.known = cleanKnown;
   }
   if (Array.isArray(v.mistakes)) out.mistakes = v.mistakes.filter((x): x is string => typeof x === "string").slice(0, 300);
+  if (isObj(v.placement) && num(v.placement.at, 0) && num(v.placement.level, 0, 5) && num(v.placement.vocab, 0, 100000) && num(v.placement.prod, 0, 1))
+    out.placement = {
+      at: Math.round(v.placement.at as number),
+      level: Math.round(v.placement.level as number),
+      vocab: Math.round(v.placement.vocab as number),
+      prod: v.placement.prod as number,
+    };
   if (Array.isArray(v.revlog)) {
     const cleanRevlog = v.revlog
       .filter((r): r is RevLogEntry => isObj(r) && typeof r.id === "string" && [1, 2, 3, 4].includes(r.g as number) && num(r.at, 0))

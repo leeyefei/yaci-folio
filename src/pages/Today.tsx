@@ -343,7 +343,7 @@ function LevelPath({ onOpenPlacement }: { onOpenPlacement: () => void }) {
             <i className="lg-seen" /> 已学 <i className="lg-done" /> 已掌握
           </span>
           <button type="button" className="link" onClick={onOpenPlacement}>
-            <Sparkles size={14} /> 2 分钟测词汇量
+            <Sparkles size={14} /> 3 分钟测词汇量
           </button>
         </div>
       </div>

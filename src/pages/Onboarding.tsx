@@ -46,7 +46,7 @@ export function Onboarding() {
               onClick={() => setPlacementOpen(true)}
               style={{ width: "100%", height: 40, fontSize: 13.5 }}
             >
-              <Sparkles size={15} /> 不确定等级？2 分钟测一下
+              <Sparkles size={15} /> 不确定等级？3 分钟测一下
             </button>
           </fieldset>
           <fieldset>
