@@ -3,9 +3,21 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAtlas } from "../atlas/context";
 import { go } from "../lib/router";
 import { exportAnkiCsv } from "../store/anki";
+import { SPELL_ERROR_LABELS, SPELL_ERROR_TIPS } from "../lib/spelling-errors";
 import { applySpellSetting, buildSession, leechIds, takeLeeches } from "../store/session";
 import { isMastered } from "../store/srs";
-import { clearKnown, dayKey, exportBackup, importBackup, resetProgress, store, useStore, type Settings } from "../store/store";
+import {
+  clearKnown,
+  dayKey,
+  exportBackup,
+  importBackup,
+  resetProgress,
+  SPELL_ERROR_KINDS,
+  store,
+  useStore,
+  type Progress,
+  type Settings,
+} from "../store/store";
 import { Heatmap } from "../ui/Heatmap";
 import { OfflinePacks } from "../ui/OfflinePacks";
 import { toast } from "../ui/Toast";
@@ -139,6 +151,8 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
       </section>
 
       <HardWords count={leeches} onStart={startHardWords} />
+
+      <SpellDiagnosis progress={progress} />
 
       <div className="me-grid">
         <section className="panel">
@@ -342,6 +356,39 @@ function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boole
 }
 
 /** Words that keep slipping out of memory: parked here instead of clogging the daily queue. */
+function SpellDiagnosis({ progress }: { progress: Progress }) {
+  const rows = useMemo(() => {
+    const counts = progress.spellErrors ?? {};
+    return SPELL_ERROR_KINDS.map((k) => ({ kind: k, n: counts[k] ?? 0 }))
+      .filter((r) => r.n > 0)
+      .sort((a, b) => b.n - a.n)
+      .slice(0, 3);
+  }, [progress.spellErrors]);
+  const total = rows.reduce((a, r) => a + r.n, 0);
+  if (!rows.length) return null;
+  const top = rows[0];
+  return (
+    <section className="panel spell-diagnosis">
+      <div className="spell-diagnosis-head">
+        <h3 className="eyebrow">拼写诊断</h3>
+        <span className="muted">{total} 次书写失误</span>
+      </div>
+      <ul className="spell-rows">
+        {rows.map((r) => (
+          <li key={r.kind}>
+            <b>{SPELL_ERROR_LABELS[r.kind]}</b>
+            <span className="spell-bar" aria-hidden="true">
+              <i style={{ width: `${Math.round((r.n / top.n) * 100)}%` }} />
+            </span>
+            <span className="spell-n">{r.n}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="muted spell-tip">{SPELL_ERROR_TIPS[top.kind]}</p>
+    </section>
+  );
+}
+
 function HardWords({ count, onStart }: { count: number; onStart: () => void }) {
   if (!count) return null;
   return (

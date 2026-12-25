@@ -4768,3 +4768,42 @@ a:hover .mark,
   font-size: 17px;
   color: var(--ink);
 }
+
+/* ---------- Extended quiz: synonym swap & fixed collocation ---------- */
+
+.extend-ask {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.prompt-extend {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 22px 0 6px;
+  text-align: center;
+}
+
+.extend-zh {
+  margin: 0;
+  font: 600 clamp(24px, 5.4vw, 32px) / 1.3 var(--serif);
+  color: var(--ink);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.prompt-word.prompt-extend .headword {
+  margin-top: 2px;
+}
+
+/* Collocation cue: the headword, kept quiet so the Chinese sense stays the cue. */
+.extend-head {
+  margin: 12px 0 0;
+  font: 500 13px/1 var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}

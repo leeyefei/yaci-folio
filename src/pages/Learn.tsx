@@ -5,6 +5,7 @@ import type { Entry, WordRef } from "../atlas/types";
 import { play, stopAudio } from "../lib/audio";
 import { burst } from "../lib/burst";
 import { diffSpelling } from "../lib/diff";
+import { buildExtended } from "../lib/extended";
 import { cue } from "../lib/sound";
 import { go } from "../lib/router";
 import { noteRound, showSponsor } from "../lib/sponsor";
@@ -212,6 +213,7 @@ const KIND_LABEL: Record<QuizKind, string> = {
   listen: "听，是哪个词？",
   spell: "拼出这个词",
   produce: "用英文写出它",
+  extend: "换个说法",
 };
 
 /** Both spell and produce are typed answers that reuse the same slots + input UI. */
@@ -230,6 +232,14 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
     if (!pending) spellInputRef.current?.focus({ preventScroll: true });
   }, [pending]);
   const options = useMemo(() => (step.options ?? []).map((id) => atlas.byId.get(id)!).filter(Boolean), [atlas, step.options]);
+  // "Use it in the wild": a synonym swap or a fixed collocation, built from the
+  // entry already on screen. Falls back to the plain meaning quiz when the entry
+  // has no usable synonyms or collocations.
+  const extended = useMemo(
+    () => (step.kind === "extend" && entry ? buildExtended(atlas, entry, `${step.id}:${session.started}`) : null),
+    [step.kind, step.id, entry, atlas, session.started],
+  );
+  const variant = step.kind === "extend" ? (extended?.variant ?? "meaning") : step.kind;
 
   const submit = useCallback(
     (value: string, correct: boolean) => {
@@ -262,7 +272,8 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
       keys.Enter = next;
       keys[" "] = next;
     } else if (!isTyping(step.kind)) {
-      options.forEach((o, i) => (keys[String(i + 1)] = () => submit(o.id, o.id === ref.id)));
+      if (extended) extended.options.forEach((o, i) => (keys[String(i + 1)] = () => submit(o, o === extended.sol)));
+      else options.forEach((o, i) => (keys[String(i + 1)] = () => submit(o.id, o.id === ref.id)));
     }
   }
   useKeys(keys);
@@ -276,11 +287,19 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
       <p className="stage-label">
         <span className={`dot ${step.retry ? "dot-retry" : "dot-review"}`} />
         {step.retry ? "再见一面 · " : ""}
-        {KIND_LABEL[step.kind]}
+        {step.kind === "extend" && extended ? (
+          extended.variant === "synonym"
+            ? "同义替换 · 换一个说法"
+            : extended.variant === "collocation"
+              ? "固定搭配 · 这个词怎么用"
+              : "认词 · 看中文选英文"
+        ) : (
+          KIND_LABEL[step.kind]
+        )}
       </p>
 
       <section className="prompt">
-        {step.kind === "meaning" && (
+        {variant === "meaning" && (
           <div className="prompt-word">
             <h2 className="headword" lang="en">
               {entry.w}
@@ -288,7 +307,7 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
             <Speak url={atlas.audio(entry, settings.accent)} text={entry.w} accent={settings.accent} label={<span className="ipa">{settings.accent === "us" ? entry.us || entry.uk : entry.uk || entry.us}</span>} />
           </div>
         )}
-        {step.kind === "picture" && (
+        {variant === "picture" && (
           <div className="prompt-picture">
             <Illustration src={atlas.img(entry)} word={entry.w} topic={ref.topic} eager />
             <p className="cloze" lang="en">
@@ -305,7 +324,7 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
             {sentence && pending && <p className="cloze-zh">{entry.ex[0].zh}</p>}
           </div>
         )}
-        {step.kind === "listen" && (
+        {variant === "listen" && (
           <div className="prompt-listen">
             <button className="listen-orb" onClick={() => play(atlas.audio(entry, settings.accent), entry.w, settings.accent)} aria-label="再听一遍">
               <Volume2 size={40} strokeWidth={1.6} />
@@ -316,11 +335,56 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
             </button>
           </div>
         )}
+        {step.kind === "extend" && extended?.variant === "synonym" && (
+          <div className="prompt-word prompt-extend">
+            <p className="extend-ask">哪个词和它意思最接近？</p>
+            <h2 className="headword" lang="en">
+              {entry.w}
+            </h2>
+            <Speak
+              url={atlas.audio(entry, settings.accent)}
+              text={entry.w}
+              accent={settings.accent}
+              label={<span className="ipa">{settings.accent === "us" ? entry.us || entry.uk : entry.uk || entry.us}</span>}
+            />
+          </div>
+        )}
+        {step.kind === "extend" && (extended?.variant === "collocation" || extended?.variant === "gloss") && (
+          <div className="prompt-extend">
+            <p className="extend-ask">{extended.variant === "gloss" ? "哪个词是这个意思？" : "哪个固定搭配是这个意思？"}</p>
+            <h2 className="extend-zh" lang="zh">
+              {extended.prompt}
+            </h2>
+            {extended.variant === "collocation" && (
+              <p className="extend-head" lang="en">
+                {entry.w}
+              </p>
+            )}
+          </div>
+        )}
         {step.kind === "spell" && <SpellPrompt entry={entry} refw={ref} hints={hints} onSpeak={focusSpellInput} />}
         {step.kind === "produce" && <ProducePrompt entry={entry} refw={ref} />}
       </section>
 
-      {step.kind === "produce" ? (
+      {step.kind === "extend" && extended ? (
+        <ul className="options options-en">
+          {extended.options.map((o, i) => {
+            const isAnswer = o === extended.sol;
+            const chosen = pending?.value === o;
+            const cls = pending ? (isAnswer ? "is-answer" : chosen ? "is-chosen" : "is-dim") : "";
+            return (
+              <li key={o}>
+                <button className={`option ${cls}`} data-option={o} onClick={() => submit(o, isAnswer)} disabled={!!pending}>
+                  <kbd>{i + 1}</kbd>
+                  <span lang="en">{o}</span>
+                  {pending && isAnswer && <Check size={20} className="option-mark" />}
+                  {pending && chosen && !isAnswer && <X size={20} className="option-mark" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : step.kind === "produce" ? (
         <ProduceInput entry={entry} pending={pending} hints={hints} inputRef={spellInputRef} onHint={() => setHints((h) => Math.min(entry.w.length - 1, h + 1))} onSubmit={(v) => submit(v, accepts(v, entry.w))} />
       ) : step.kind === "spell" ? (
         <SpellInput entry={entry} pending={pending} hints={hints} inputRef={spellInputRef} onHint={() => setHints((h) => Math.min(entry.w.length - 1, h + 1))} onSubmit={(v) => submit(v, accepts(v, entry.w))} />

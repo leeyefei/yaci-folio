@@ -3,8 +3,12 @@ import type { Accent } from "../atlas/types";
 import { idbAvailable, idbGet, idbPut } from "./idb";
 import type { CardState, Grade } from "./srs";
 
-/** Recognition quizzes (meaning/picture/listen/spell) feed `cards`; `produce` feeds `pcards`. */
-export type QuizKind = "meaning" | "picture" | "listen" | "spell" | "produce";
+/**
+ * Recognition quizzes (meaning/picture/listen/spell) feed `cards`; `produce` feeds
+ * `pcards`. `extend` is the "use it in the wild" question: a synonym swap or a
+ * fixed collocation, both built from the loaded entry, falling back to meaning.
+ */
+export type QuizKind = "meaning" | "picture" | "listen" | "spell" | "produce" | "extend";
 export type Step = { id: string; kind: "intro" } | { id: string; kind: QuizKind; retry?: boolean; options?: string[] };
 
 export interface ActiveSession {
@@ -71,7 +75,13 @@ export interface Progress {
   revlog?: RevLogEntry[];
   /** Latest placement test measurement, kept so a later retest can show progress. */
   placement?: PlacementRecord;
+  /** How often each kind of spelling slip happens, so the app can name the pattern. */
+  spellErrors?: Partial<Record<SpellError, number>>;
 }
+
+export type SpellError = "dropped" | "added" | "swapped" | "vowel" | "doubled" | "other";
+
+export const SPELL_ERROR_KINDS: SpellError[] = ["dropped", "added", "swapped", "vowel", "doubled", "other"];
 
 export interface PlacementRecord {
   at: number;
@@ -186,6 +196,14 @@ export function sanitizeProgress(v: unknown, datasetId: string): Progress {
     if (cleanKnown.length) out.known = cleanKnown;
   }
   if (Array.isArray(v.mistakes)) out.mistakes = v.mistakes.filter((x): x is string => typeof x === "string").slice(0, 300);
+  if (isObj(v.spellErrors)) {
+    const clean: Partial<Record<SpellError, number>> = {};
+    for (const k of SPELL_ERROR_KINDS) {
+      const n = v.spellErrors[k];
+      if (num(n, 0, 100000)) clean[k] = Math.round(n as number);
+    }
+    if (Object.keys(clean).length) out.spellErrors = clean;
+  }
   if (isObj(v.placement) && num(v.placement.at, 0) && num(v.placement.level, 0, 5) && num(v.placement.vocab, 0, 100000) && num(v.placement.prod, 0, 1))
     out.placement = {
       at: Math.round(v.placement.at as number),
@@ -198,7 +216,7 @@ export function sanitizeProgress(v: unknown, datasetId: string): Progress {
       .filter((r): r is RevLogEntry => isObj(r) && typeof r.id === "string" && [1, 2, 3, 4].includes(r.g as number) && num(r.at, 0))
       .map((r) => {
         const entry: RevLogEntry = { id: r.id, g: r.g, at: r.at };
-        if (isObj(r) && ["meaning", "picture", "listen", "spell", "produce"].includes(r.k as string)) entry.k = r.k as QuizKind;
+        if (isObj(r) && ["meaning", "picture", "listen", "spell", "produce", "extend"].includes(r.k as string)) entry.k = r.k as QuizKind;
         if (isObj(r) && num(r.ms, 0, 600000)) entry.ms = Math.round(r.ms as number);
         return entry;
       })

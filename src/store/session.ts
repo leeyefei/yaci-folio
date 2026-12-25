@@ -1,5 +1,6 @@
 import type { Atlas, WordRef } from "../atlas/types";
 import { MEDIA } from "../atlas/types";
+import { classifySpelling } from "../lib/spelling-errors";
 import { hashSeed, normalize, shuffle } from "../lib/text";
 import { isMastered, review, Rating, type Grade } from "./srs";
 import { bumpDay, dayKey, REVLOG_MAX, store, type ActiveSession, type Progress, type QuizKind, type Settings, type Step } from "./store";
@@ -70,6 +71,9 @@ function quizKind(ref: WordRef, p: Progress, s: Settings, salt: number): QuizKin
   const c = p.cards[ref.id];
   const hasImg = !!(ref.media & MEDIA.img);
   const roll = hashSeed(ref.id + salt) % 100;
+  // A word that is already recognition-stable occasionally gets asked the way the
+  // exam asks it: a synonym swap or a fixed collocation (see lib/extended.ts).
+  if (c && c.s >= 3 && hashSeed(`${ref.id}:${salt}:ext`) % 100 < 18) return "extend";
   if (!c || c.s < 2) {
     if (hasImg && roll < 45) return "picture";
     return roll < 80 ? "meaning" : "listen";
@@ -132,7 +136,8 @@ export function buildSession(
   const quiz = (id: string, salt: number): Step => {
     const ref = atlas.byId.get(id)!;
     const kind = quizKind(ref, p, s, seed + salt);
-    return { id, kind, options: kind === "spell" || kind === "produce" ? undefined : distractors(atlas, ref, kind, seed + salt) };
+    const picked = kind === "spell" || kind === "produce" || kind === "extend";
+    return { id, kind, options: picked ? undefined : distractors(atlas, ref, kind, seed + salt) };
   };
   // Reviews first while attention is fresh, then new words in small groups:
   // meet five, then recall those five in a different order.
@@ -286,6 +291,13 @@ export function answer(atlas: Atlas, step: Step & { kind: QuizKind }, correct: b
         revlog,
       };
       next = bumpDay(next, { r: 1, c: correct ? 1 : 0, n: sess.newIds.includes(step.id) ? 1 : 0 });
+      // A wrong typed answer says something about *how* the learner misspells,
+      // not just that they missed: keep the shape of the slip for the diagnosis.
+      if (!correct && value && (step.kind === "spell" || step.kind === "produce")) {
+        const ref = atlas.byId.get(step.id);
+        const kind = ref ? classifySpelling(value, ref.word) : null;
+        if (kind) next = { ...next, spellErrors: { ...(next.spellErrors ?? {}), [kind]: (next.spellErrors?.[kind] ?? 0) + 1 } };
+      }
     }
     if (!correct) {
       // Practise it again a few steps later in another format; never re-graded.
