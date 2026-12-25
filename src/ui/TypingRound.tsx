@@ -49,6 +49,9 @@ export function TypingRound({
   const [totals, setTotals] = useState(totalsRef.current);
   const [done, setDone] = useState(false);
   const [revealed, setRevealed] = useState(false);
+  /** 例句 / 听写：先把句子读给人听，读完才放开输入。 */
+  const [reading, setReading] = useState(false);
+  const readToken = useRef(0);
   const [note, setNote] = useState("");
   const started = useRef<number | null>(null);
   const itemRef = useRef({ typed: 0, correct: 0 });
@@ -70,8 +73,22 @@ export function TypingRound({
     locked.current = false;
     advancingRef.current = false;
     input.current?.focus();
-    if (mode === "dictation") void play(atlas.audio(e, "ex"), e.ex[0].en, settings.accent);
-    if (mode === "word" && settings.autoplay) void play(atlas.audio(e, settings.accent), e.w, settings.accent);
+    // 例句和听写都是"先听、再写"：读完这一句才让打字，读完自动解锁
+    const mine = ++readToken.current;
+    if (mode === "word") {
+      setReading(false);
+      if (settings.autoplay) void play(atlas.audio(e, settings.accent), e.w, settings.accent);
+    } else {
+      setReading(true);
+      const done = () => {
+        if (mine !== readToken.current) return;
+        setReading(false);
+        requestAnimationFrame(() => input.current?.focus());
+      };
+      // 设备读不出声时也要能继续：最多等 15 秒就放开输入
+      window.setTimeout(done, 15000);
+      void play(atlas.audio(e, "ex"), e.ex[0].en, settings.accent).then(done, done);
+    }
   }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => stopAudio(), []);
   useEffect(
@@ -89,7 +106,7 @@ export function TypingRound({
   };
 
   const onChange = (next: string) => {
-    if (done || revealed || locked.current || advancingRef.current) return;
+    if (done || revealed || reading || locked.current || advancingRef.current) return;
     if (started.current === null && next) started.current = performance.now();
     const d = typingDelta(value, next, target);
     if (settings.sfx && d.total > 0) void cue("key");
@@ -161,8 +178,26 @@ export function TypingRound({
   };
 
   const replayAudio = () => {
-    if (mode === "word") void play(atlas.audio(e, settings.accent), e.w, settings.accent);
-    else void play(atlas.audio(e, "ex"), e.ex[0].en, settings.accent);
+    const mine = ++readToken.current;
+    if (mode === "word") {
+      void play(atlas.audio(e, settings.accent), e.w, settings.accent);
+      return;
+    }
+    setReading(true);
+    const done = () => {
+      if (mine !== readToken.current) return;
+      setReading(false);
+      requestAnimationFrame(() => input.current?.focus());
+    };
+    void play(atlas.audio(e, "ex"), e.ex[0].en, settings.accent).then(done, done);
+  };
+
+  /** 不想听、或者设备没声音：直接开始打。 */
+  const skipReading = () => {
+    readToken.current++;
+    setReading(false);
+    stopAudio();
+    requestAnimationFrame(() => input.current?.focus());
   };
 
   const deleteLastWord = () => {
@@ -199,7 +234,7 @@ export function TypingRound({
     // Some Android IMEs report the action key only through keyCode.
     if (ev.key !== "Enter" && ev.keyCode !== 13) return;
     ev.preventDefault();
-    if (done || locked.current || advancingRef.current) return;
+    if (reading || done || locked.current || advancingRef.current) return;
     if (revealed) skipItem();
     else if (fits(value)) finishItem(value);
     else reveal();
@@ -260,19 +295,17 @@ export function TypingRound({
         )}
         {mode !== "word" && (
           <p className="typing-zh">
-            {mode === "dictation" && (
-              <button
-                className="link"
-                onMouseDown={(ev) => ev.preventDefault()}
-                onClick={(ev) => {
-                  ev.stopPropagation();
-                  void play(atlas.audio(e, "ex"), e.ex[0].en, settings.accent);
-                }}
-              >
-                再听一遍
-              </button>
-            )}
-            {e.ex[0].zh}
+            <span>{e.ex[0].zh}</span>
+            <button
+              className="link"
+              onMouseDown={(ev) => ev.preventDefault()}
+              onClick={(ev) => {
+                ev.stopPropagation();
+                replayAudio();
+              }}
+            >
+              ▶ 再听一遍
+            </button>
           </p>
         )}
         <p className={`typing-text ${mode === "word" ? "is-word" : ""} ${(mode === "dictation" || hideTarget) && !revealed ? "is-hidden" : ""}`} lang="en" aria-hidden="true">
@@ -295,6 +328,7 @@ export function TypingRound({
           value={value}
           onChange={(ev) => onChange(ev.target.value)}
           onKeyDown={onKeyDown}
+          readOnly={reading}
           autoFocus
           autoCapitalize="off"
           autoCorrect="off"
@@ -337,7 +371,24 @@ export function TypingRound({
           </span>
         </div>
         <p className="muted typing-help">
-          {revealed ? (
+          {reading ? (
+            <>
+              正在朗读{
+                mode === "dictation" ? "这一句" : "例句"
+              }
+              ……读完自动开始打。
+              <button
+                className="link"
+                onMouseDown={(ev) => ev.preventDefault()}
+                onClick={(ev) => {
+                  ev.stopPropagation();
+                  skipReading();
+                }}
+              >
+                跳过朗读
+              </button>
+            </>
+          ) : revealed ? (
             <>
               答案已显示。
               <button
@@ -353,7 +404,9 @@ export function TypingRound({
             </>
           ) : (
             <>
-              {mode === "dictation" ? "听不清可以点「再听一遍」。" : "直接开始输入，全部正确后自动进入下一项。"}
+              {mode === "dictation"
+                ? "听不清可以点「再听一遍」，或按 Tab 重放。"
+                : "先听一遍例句，读完再照着打；忘了可以点「再听一遍」。"}
               <button
                 className="link"
                 onMouseDown={(ev) => ev.preventDefault()}
@@ -366,7 +419,9 @@ export function TypingRound({
               </button>
             </>
           )}
-          第 {i + 1}/{entries.length} 项
+          <span className="typing-index">
+            第 {i + 1}/{entries.length} 项
+          </span>
         </p>
       </section>
     </div>

@@ -362,7 +362,7 @@ export function ReadAloud({
   return (
     <section className="loop-stage read-stage">
       <p className="eyebrow">
-        第 1 关 · 朗读 · 第 {index + 1}/{total} 个
+        第 1 关 · 测验 · 朗读 · 第 {index + 1}/{total} 个
       </p>
       <div className={`read-card ${passed ? "is-pass" : ""}`}>
         <div className="read-word">
@@ -474,13 +474,25 @@ export function ReadAloud({
               <button
                 className="btn btn-ghost"
                 onClick={() => {
-                  setEngine(engine === "local" ? "replay" : "local");
                   setPhase("idle");
                   setReason("");
+                  void start();
                 }}
               >
-                <Play size={15} /> 改用{engine === "local" ? "录音回放" : "本机识别"}
+                <Play size={15} /> 再试一次
               </button>
+              {engine === "local" && (
+                <button
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    setEngine("replay");
+                    setPhase("idle");
+                    setReason("");
+                  }}
+                >
+                  改用录音回放
+                </button>
+              )}
               <button className="btn btn-primary" onClick={() => commit(false)}>
                 跳过朗读
               </button>

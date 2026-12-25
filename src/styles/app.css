@@ -3116,9 +3116,11 @@ a:hover .mark,
 .typing-zh {
   color: var(--ink-2);
   font-size: 16px;
-  display: grid;
-  gap: 10px;
-  justify-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px 12px;
 }
 .typing-zh .link {
   /* Sit above the transparent .typing-input that covers the stage. */
@@ -3172,6 +3174,16 @@ a:hover .mark,
 }
 .typing-help {
   font-size: 13px;
+  line-height: 1.9;
+}
+.typing-help .link {
+  margin: 0 4px;
+}
+.typing-index {
+  display: inline-block;
+  margin-left: 10px;
+  opacity: 0.72;
+  letter-spacing: 0.02em;
 }
 .typing-done {
   max-width: 560px;
