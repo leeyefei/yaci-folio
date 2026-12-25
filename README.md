@@ -128,6 +128,27 @@ npm run check:atlas  # 词库结构与媒体完整性校验
 技术栈：React 19 · TypeScript · Vite · ts-fsrs（FSRS-6）· WebGL2。
 部署到子路径：`ATLAS_BASE=/words/ npm run build`，细节见 [`docs/deployment.md`](docs/deployment.md)。
 
+## 桌面版（不想装 Node.js 就用这个）
+
+`desktop/` 是一层 Electron 外壳：启动时在 `127.0.0.1:47123` 起一个本地静态服务器指向 `dist/`，再用窗口加载它——所以 fetch、Service Worker、音频 Range、localStorage 的表现和浏览器里完全一致，学习进度写在系统应用数据目录里。
+
+| 平台 | 产物 | 用法 |
+| --- | --- | --- |
+| macOS（Apple Silicon / Intel 需分别打包） | `雅词Folio-1.0.0-mac.dmg` | 打开 dmg，把雅词Folio 拖进「应用程序」 |
+| Windows 10/11 x64 | `雅词Folio-1.0.0-win-x64.zip` | 解压后双击 `雅词Folio.exe`，无需安装 |
+
+自己打一遍：
+
+```bash
+npm run build
+# 先下载对应 electron 预编译包
+curl -L -o /tmp/yaci-pack/electron-mac.zip https://npmmirror.com/mirrors/electron/33.4.11/electron-v33.4.11-darwin-arm64.zip
+curl -L -o /tmp/yaci-pack/electron-win.zip https://npmmirror.com/mirrors/electron/33.4.11/electron-v33.4.11-win32-x64.zip
+bash desktop/build.sh
+```
+
+安装包不进 Git（单个 900MB 以上），只在 Release 或网盘分发；源码里只有外壳、图标与构建脚本。
+
 ## 常见问题
 
 **端口 5188 被占用**：项目开了 `strictPort`，先关掉占用进程，或临时换端口 `npx vite --port 5189`。
