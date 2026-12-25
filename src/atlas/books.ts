@@ -12,36 +12,54 @@ export interface BookMeta {
   base: string;
   /** 一句话说明。 */
   note: string;
+  /** 书脊印章上的一个字。 */
+  seal: string;
+  /** 词条数，用于卡片角标。 */
+  words: number;
+  /** 闭环关卡数：有例句五关，没有三关。 */
+  stages: number;
 }
 
 export const BOOKS: BookMeta[] = [
   {
     id: "ielts",
-    label: "雅思核心 7,298",
+    label: "雅思核心词汇",
     short: "雅思",
     base: "/atlas",
-    note: "一词一画 · 例句 · 真人录音 · 五关",
+    note: "一词一画 · 例句 · 真人录音",
+    seal: "雅",
+    words: 7298,
+    stages: 5,
   },
   {
     id: "pep-xiaoxue",
     label: "小学英语（人教 PEP）",
     short: "小学",
     base: "/books/pep-xiaoxue",
-    note: "三—六年级课本词表 · 697 词",
+    note: "三—六年级课本词表",
+    seal: "小",
+    words: 697,
+    stages: 3,
   },
   {
     id: "pep-chuzhong",
     label: "初中英语（人教 PEP）",
     short: "初中",
     base: "/books/pep-chuzhong",
-    note: "七—九年级课本词表 · 2,419 词",
+    note: "七—九年级课本词表",
+    seal: "初",
+    words: 2419,
+    stages: 3,
   },
   {
     id: "pep-gaozhong",
     label: "高中英语（人教 PEP）",
     short: "高中",
     base: "/books/pep-gaozhong",
-    note: "必修 + 选择性必修 · 2,708 词",
+    note: "必修 + 选择性必修",
+    seal: "高",
+    words: 2708,
+    stages: 3,
   },
 ];
 

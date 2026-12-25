@@ -99,7 +99,7 @@ export function EntryView({
     };
   }, [mode, entry.w, firstZh]);
 
-  const topicIdx = atlas.topics.findIndex((t) => t[0] === entry.topic);
+  const topicIdx = Math.max(0, atlas.topics.findIndex((t) => t[0] === entry.topic));
   const topic = atlas.topics[topicIdx];
   const exUrls = [atlas.audio(entry, "ex"), atlas.audio(entry, "ex2")];
   const lookupRelation = (raw: string) => {
@@ -150,9 +150,11 @@ export function EntryView({
       <div className="entry-body">
         <header className="entry-head">
           <div className="entry-tags">
-            <span className={`chip chip-level lv-${entry.cefr}`}>
-              {entry.cefr}
-            </span>
+            {/^[A-C][12]$/.test(entry.cefr) && (
+              <span className={`chip chip-level lv-${entry.cefr}`}>
+                {entry.cefr}
+              </span>
+            )}
             {topic && <span className="chip">{topic[1]}</span>}
             {status && (
               <span

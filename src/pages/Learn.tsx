@@ -9,7 +9,7 @@ import { buildExtended } from "../lib/extended";
 import { cue } from "../lib/sound";
 import { go } from "../lib/router";
 import { noteRound, showSponsor } from "../lib/sponsor";
-import { currentLoop, LOOP_STAGES, loopClearedCount, loopDone, nextStage, stagesFor, startLoop } from "../lib/dailyLoop";
+import { currentLoop, loopClearedCount, loopDone, loopStages, nextStage, stageMeta, stagesFor, startLoop } from "../lib/dailyLoop";
 import { accepts, acceptsSentence, spellingsOf } from "../lib/spelling";
 import { gap, normalize } from "../lib/text";
 import { clampSpellInput, clean, same } from "../lib/typing";
@@ -834,23 +834,26 @@ function Summary({ session }: { session: ActiveSession }) {
             </li>
           ))}
         </ul>
-        <div className="summary-loop" aria-label="今日五关">
-          <p className="eyebrow">接下来 · 今日五关</p>
+        <div className="summary-loop" aria-label={`今日${loopStages(loop).length}关`}>
+          <p className="eyebrow">接下来 · 今日{loopStages(loop).length}关</p>
           <ol>
-            {LOOP_STAGES.map((st, i) => (
-              <li key={st.k} className={loop?.cleared[st.k] ? "is-done" : ""}>
-                <span>{loop?.cleared[st.k] ? "✓" : i + 1}</span>
-                <b>{st.name}</b>
-                <small>{st.desc}</small>
-              </li>
-            ))}
+            {loopStages(loop).map((k, i) => {
+              const st = stageMeta(k);
+              return (
+                <li key={k} className={loop?.cleared[k] ? "is-done" : ""}>
+                  <span>{loop?.cleared[k] ? "✓" : i + 1}</span>
+                  <b>{st.name}</b>
+                  <small>{st.desc}</small>
+                </li>
+              );
+            })}
           </ol>
           <p className="muted">
             {loopDone(loop)
-              ? "五关已过，今天可以收工。"
+              ? `${loopStages(loop).length}关已过，今天可以收工。`
               : countdown > 0
-                ? `${countdown} 秒后自动进入「${LOOP_STAGES.find((x) => x.k === nextStage(loop))?.name ?? "测验"}」（已过 ${loopClearedCount(loop)}/5）`
-                : `已过 ${loopClearedCount(loop)}/5，随时继续。`}
+                ? `${countdown} 秒后自动进入「${nextStage(loop) ? stageMeta(nextStage(loop)!).name : "测验"}」（已过 ${loopClearedCount(loop)}/${loopStages(loop).length}）`
+                : `已过 ${loopClearedCount(loop)}/${loopStages(loop).length}，随时继续。`}
           </p>
         </div>
         <p className="summary-note">FSRS 已为每个词排好下次相遇的时间。答错的词，会更早回来。</p>

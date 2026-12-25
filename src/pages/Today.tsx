@@ -175,7 +175,7 @@ export function Today({ paused = false }: { paused?: boolean }) {
                 )}
               </h2>
               <p className="journey-lede">
-                约 {plan.minutes} 分钟。先温故，再知新，最后连过{loop ? loopStages(loop).length : 5}关。
+                约 {plan.minutes} 分钟。先温故，再知新，最后连过{loop ? loopStages(loop).length : atlas.examples > 0 ? 5 : 3}关。
               </p>
             </>
           ) : (
@@ -520,7 +520,7 @@ function Topics() {
   return (
     <section className="topics-panel">
       <div className="panel-head">
-        <h3 className="eyebrow">按雅思话题探索</h3>
+        <h3 className="eyebrow">{atlas.examples > 0 ? "按雅思话题探索" : "按年级分组"}</h3>
         <button className="link" onClick={() => go({ page: "atlas" })}>
           打开图鉴
         </button>

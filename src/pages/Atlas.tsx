@@ -282,13 +282,32 @@ export function AtlasPage({
         <div>
           <p className="eyebrow">图鉴 · {atlas.count.toLocaleString()} 词</p>
           <h1 className="display">
-            每个词，
-            <br className="br-sm" />
-            都有一幅画。
+            {atlas.examples > 0 ? (
+              <>
+                每个词，
+                <br className="br-sm" />
+                都有一幅画。
+              </>
+            ) : (
+              <>
+                课本上的词，
+                <br className="br-sm" />
+                一个一个过。
+              </>
+            )}
           </h1>
           <p className="lede">
-            {atlas.examples.toLocaleString()} 条原创例句 · 英美发音 · 按难度和{" "}
-            {atlas.topics.length} 个雅思话题整理
+            {atlas.examples > 0 ? (
+              <>
+                {atlas.examples.toLocaleString()} 条原创例句 · 英美发音 · 按难度和{" "}
+                {atlas.topics.length} 个雅思话题整理
+              </>
+            ) : (
+              <>
+                {atlas.count.toLocaleString()} 个课本词 · 音标与中文释义 · 按{" "}
+                {atlas.cefr.join(" / ")}整理
+              </>
+            )}
           </p>
         </div>
         <label className="search">

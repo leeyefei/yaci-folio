@@ -107,6 +107,8 @@ export default function App() {
 
 function Shell({ privateAvailable }: { privateAvailable: boolean }) {
   const { route, word } = useLocation();
+  const atlas = useAtlas();
+  const atlasTagline = atlas.examples > 0 ? "一词一画，点亮雅思" : "课本词表，一个一个过";
   const onboarded = useStore((s) => s.settings.onboarded);
   const theme = useStore((s) => s.settings.theme);
   const [palette, setPalette] = useState(false);
@@ -194,7 +196,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
           <div className="footer-brand">
             <Logo compact />
             <p>
-              一词一画，点亮雅思 · 免费开源 ·{" "}
+              {atlasTagline} · 免费开源 ·{" "}
               <a href={REPO_URL} target="_blank" rel="noreferrer">
                 GitHub
               </a>{" "}

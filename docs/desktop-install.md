@@ -12,7 +12,7 @@
 
 ## 一、macOS（Apple 芯片 M1/M2/M3/M4）
 
-**文件**：`雅词Folio-1.1.0-mac.dmg`（961MB，arm64）
+**文件**：`雅词Folio-1.1.0-mac.dmg`（963MB，arm64）
 
 1. 双击 dmg，弹出窗口里把 **雅词Folio** 拖到左边的 **Applications** 文件夹。
 2. 打开「启动台」或「应用程序」，双击 **雅词Folio**。

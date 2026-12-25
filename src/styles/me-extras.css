@@ -782,16 +782,103 @@
   }
 }
 
-/* 词书切换：四本词书并排，窄屏自动换行 */
-.book-seg {
-  flex-wrap: wrap;
+/* 词书书架：像一排书脊，在读的那本压着朱砂印 */
+.book-shelf {
+  display: grid;
   gap: 8px;
+  margin-top: 4px;
 }
-.book-seg button {
-  min-width: 74px;
+.book-card {
+  display: grid;
+  grid-template-columns: 42px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card-2);
+  text-align: left;
+  transition: border-color 0.2s var(--ease, ease), background 0.2s ease, transform 0.16s ease, box-shadow 0.2s ease;
 }
-.book-note {
-  margin: 10px 0 0;
-  font-size: 13px;
-  line-height: 1.7;
+.book-card:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+.book-card.is-on {
+  border-color: color-mix(in srgb, var(--terra) 55%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--terra-soft) 55%, transparent), transparent 70%), var(--card);
+  box-shadow: var(--shadow-sm);
+}
+.book-seal {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  border: 1.5px solid var(--terra);
+  color: var(--terra-ink);
+  font-family: var(--serif);
+  font-size: 20px;
+  line-height: 1;
+  background: transparent;
+  transition: all 0.2s ease;
+}
+.book-card.is-on .book-seal {
+  background: var(--terra);
+  color: #fffaf2;
+  border-color: var(--terra);
+}
+.book-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.book-text b {
+  font-family: var(--serif);
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+}
+.book-text small {
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.book-text em {
+  font-style: normal;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink-4);
+  font-variant-numeric: tabular-nums;
+}
+.book-state {
+  font-size: 12.5px;
+  color: var(--ink-4);
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.book-card.is-on .book-state {
+  color: var(--terra-ink);
+  background: var(--terra-soft);
+  border-color: color-mix(in srgb, var(--terra) 22%, transparent);
+  font-weight: 600;
+}
+@media (max-width: 420px) {
+  .book-card {
+    grid-template-columns: 38px 1fr auto;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .book-seal {
+    width: 38px;
+    height: 38px;
+    font-size: 18px;
+  }
+  .book-text b {
+    font-size: 14.5px;
+  }
 }

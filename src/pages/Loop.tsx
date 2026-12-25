@@ -56,7 +56,10 @@ export function Loop() {
         <section className="panel loop-empty">
           <p className="eyebrow">今日闭环</p>
           <h1 className="display">先学，再过关。</h1>
-          <p className="lede">今天的词还没开始，学完当天的词会自动进入五关。</p>
+          <p className="lede">
+            今天的词还没开始，学完当天的词会自动进入
+            {atlas.examples > 0 ? "五关" : "三关（测验 · 打字 · 听写）"}。
+          </p>
           <button className="btn btn-primary btn-xl" onClick={() => go({ page: "today" })}>
             回今日 <ArrowRight size={18} />
           </button>
