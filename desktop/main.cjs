@@ -1,7 +1,7 @@
 // 雅词 Folio 桌面版外壳（Electron）
 // 用一个本地静态服务器把 dist/ 以 http 方式提供给窗口，
 // 这样 fetch、Service Worker、Range 音频、localStorage 全都和浏览器里一致。
-const { app, BrowserWindow, Menu, shell, dialog } = require("electron");
+const { app, BrowserWindow, Menu, shell, dialog, session, systemPreferences } = require("electron");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -103,9 +103,28 @@ function startServer() {
 let mainWindow = null;
 let localServer = null;
 
+/** 朗读关要用麦克风：把 media 权限只放给本地页，其它一律拒绝。 */
+function installPermissions(port) {
+  const origin = `http://127.0.0.1:${port}`;
+  const ses = session.defaultSession;
+  ses.setPermissionRequestHandler((wc, permission, callback, details) => {
+    const fromLocal = (details && details.requestingUrl || wc.getURL() || "").startsWith(origin);
+    if (!fromLocal) return callback(false);
+    if (permission === "media" || permission === "audioCapture" || permission === "speechRecognition") return callback(true);
+    callback(false);
+  });
+  ses.setPermissionCheckHandler((wc, permission, requestingOrigin, details) => {
+    if (!requestingOrigin || !requestingOrigin.startsWith(origin)) return false;
+    if (permission === "media" || permission === "audioCapture" || permission === "speechRecognition") return true;
+    if (details && details.mediaType === "audio") return true;
+    return false;
+  });
+}
+
 async function createWindow() {
   const { server, port } = await startServer();
   localServer = server;
+  installPermissions(port);
 
   mainWindow = new BrowserWindow({
     width: 1200,
@@ -124,6 +143,10 @@ async function createWindow() {
     },
   });
 
+  if (port !== PREFERRED_PORT) {
+    // 端口变了等于换了来源，本地学习进度会"看不见"（数据还在）。提醒一下。
+    console.warn(`[${APP_NAME}] 端口 ${PREFERRED_PORT} 被占用，改用 ${port}`);
+  }
   const url = `http://127.0.0.1:${port}/`;
   await mainWindow.loadURL(url);
   mainWindow.on("closed", () => {
@@ -228,6 +251,15 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(async () => {
     buildMenu();
+    if (process.platform === "darwin") {
+      // 朗读关要麦克风：先向系统申请一次，避免进了页面才发现权限没开
+      try {
+        const status = systemPreferences.getMediaAccessStatus("microphone");
+        if (status !== "granted") await systemPreferences.askForMediaAccess("microphone");
+      } catch {
+        /* 旧系统直接忽略，进页面后再申请 */
+      }
+    }
     try {
       await createWindow();
     } catch (err) {

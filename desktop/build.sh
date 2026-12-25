@@ -33,6 +33,9 @@ P="$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile AppIcon" "$P"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$P"
 /usr/libexec/PlistBuddy -c "Delete :ElectronAsarIntegrity" "$P" 2>/dev/null || true
+# 朗读关要麦克风：没有这一条，macOS 会在申请权限时直接拒掉
+/usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string 雅词Folio 的朗读关需要麦克风来判断发音是否准确。录音只在本机处理，不会上传。" "$P" 2>/dev/null || \
+/usr/libexec/PlistBuddy -c "Set :NSMicrophoneUsageDescription 雅词Folio 的朗读关需要麦克风来判断发音是否准确。录音只在本机处理，不会上传。" "$P"
 codesign --force --deep --sign - "$APP"
 rm -rf "$WORK/dmg" && mkdir -p "$WORK/dmg"
 cp -cR "$APP" "$WORK/dmg/"
