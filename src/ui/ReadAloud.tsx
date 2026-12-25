@@ -1,64 +1,43 @@
-import { Mic, Square, RotateCcw, Play, Check } from "lucide-react";
+import { Mic, Square, RotateCcw, Play, Check, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { Entry } from "../atlas/types";
+import { decodeClip, onAsrState, recognize, warmAsr, type AsrState } from "../lib/asr";
 import { stopAudio } from "../lib/audio";
 import { cue } from "../lib/sound";
 import { scorePronunciation, speakVerdict, SPEAK_PASS } from "../lib/speechScore";
 import { store } from "../store/store";
 import { Speak } from "./Speak";
 
-/** 只取浏览器语音识别里我们用到的几个字段，避免依赖 DOM 里还没标准化的类型。 */
-interface RecognitionEventLike {
-  results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
-  resultIndex: number;
-}
-interface RecognitionLike {
-  lang: string;
-  interimResults: boolean;
-  continuous: boolean;
-  maxAlternatives: number;
-  start(): void;
-  stop(): void;
-  abort(): void;
-  onresult: ((ev: RecognitionEventLike) => void) | null;
-  onerror: ((ev: { error: string }) => void) | null;
-  onend: (() => void) | null;
-  onsoundstart: ((ev: Event) => void) | null;
-  onspeechend: ((ev: Event) => void) | null;
-  onaudiostart: ((ev: Event) => void) | null;
-}
-type RecognitionCtor = new () => RecognitionLike;
-
-function recognitionCtor(): RecognitionCtor | null {
-  if (typeof window === "undefined") return null;
-  const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-}
-
 export type ReadOutcome = { held: boolean; score: number | null; heard: string };
 
 const MAX_TRIES = 3;
-/** 有结果之后静音多久算"读完了"。宁可多等，也别抢在用户读完之前收工。 */
-const SILENCE_MS = 1700;
-/** 单次收声硬上限，防止卡死。 */
-const HARD_LIMIT_MS = 25000;
-/** 一直没声音时的提示时刻（只是提示，不判错）。 */
-const NO_SOUND_HINT_MS = 8000;
-/** 录音回放模式的单条时长上限。 */
-const REC_MAX_MS = 8000;
+/** 判定"开始说话"的能量阈值下限。 */
+const SPEECH_RMS = 0.012;
+/** 说完之后静音多久算读完。 */
+const END_SILENCE_MS = 850;
+/** 一次最多录多久。 */
+const MAX_MS = 12000;
+/** 一直没声音时，等这么久就收工，提示重来（不扣次数）。 */
+const NO_SPEECH_MS = 9000;
+/** 有效语音最短时长。 */
+const MIN_SPEECH_MS = 240;
+
+type Phase = "idle" | "arming" | "listening" | "thinking" | "scored" | "blocked";
+type Engine = "local" | "replay";
 
 /**
- * 第一关的朗读打分：听一遍，把识别结果折成 0–100 分，60 分过关。
+ * 第一关的朗读打分。三种"收不到声音"的老坑都已避开：
  *
- * 收声逻辑（改之前请先读这段，三个坑都在这儿）：
- * 1. 先单独申请一次麦克风权限，权限弹窗没点完时不会开始计时；
- * 2. 识别用 continuous=true，靠"最后一次识别结果之后静音 1.7 秒"判定读完，
- *    不再有固定 6 秒硬停——固定时长正是"还没读完就结束、声音没被收到"的原因；
- * 3. 完全没听到声音、或没识别出任何单词时，只提示重来，不消耗次数。
+ * 1. **不再用浏览器自带的语音识别**。它连的是 Google 在线服务，国内直接
+ *    报 network 错误，桌面版外壳里也没有——这就是"语音识别服务连不上"。
+ *    现在用本机 Vosk 模型（public/asr/model.tar.gz）在页面自己的 Worker 里
+ *    识别，离线可用，录音不出这台电脑。
+ * 2. **不再固定 6 秒硬停**：先申请麦克风权限，再自己听音量，读完静音 0.85 秒
+ *    才收工，最长 12 秒兜底。
+ * 3. **没听到声音不扣次数**，只提示重来。
  *
- * 没有语音识别能力的环境（部分桌面版外壳不带在线识别）自动降级为
- * "录音 → 回放 → 自评"，这一关依然可以完成。
+ * 万一模型加载失败（比如网页版没带模型文件），自动退回"录音 → 回放 → 自评"。
  */
 export function ReadAloud({
   entry,
@@ -77,55 +56,37 @@ export function ReadAloud({
   onDone: (outcome: ReadOutcome) => void;
   onScore?: (score: number, heard: string) => void;
 }) {
-  const [mode, setMode] = useState<"asr" | "record">(recognitionCtor() ? "asr" : "record");
-  const [phase, setPhase] = useState<"idle" | "arming" | "listening" | "scored" | "blocked">("idle");
+  const [engine, setEngine] = useState<Engine>("local");
+  const [asr, setAsr] = useState<AsrState>("cold");
+  const [phase, setPhase] = useState<Phase>("idle");
   const [reason, setReason] = useState("");
   const [heard, setHeard] = useState("");
-  const [live, setLive] = useState("");
   const [score, setScore] = useState<number | null>(null);
   const [tries, setTries] = useState(0);
   const [level, setLevel] = useState(0);
   const [clip, setClip] = useState<string | null>(null);
 
-  const rec = useRef<RecognitionLike | null>(null);
-  const listening = useRef(false);
-  const finished = useRef(false);
-  const candidates = useRef<string[]>([]);
-  const lastResultAt = useRef(0);
-  const startedAt = useRef(0);
-  const sawSound = useRef(false);
-  const ticker = useRef<number | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const chunks = useRef<BlobPart[]>([]);
-  const meter = useRef<number | null>(null);
   const audioCtx = useRef<AudioContext | null>(null);
+  const meter = useRef<number | null>(null);
+  const capTimer = useRef<number | null>(null);
   const clipUrl = useRef<string | null>(null);
+  const spokeAt = useRef(0);
+  const lastVoiceAt = useRef(0);
+  const noiseFloor = useRef(0);
+  const startedAt = useRef(0);
+  const stopping = useRef(false);
 
   const clearTimers = () => {
-    if (ticker.current) window.clearInterval(ticker.current);
-    ticker.current = null;
     if (meter.current) window.cancelAnimationFrame(meter.current);
     meter.current = null;
+    if (capTimer.current) window.clearTimeout(capTimer.current);
+    capTimer.current = null;
   };
 
-  const teardown = () => {
-    clearTimers();
-    listening.current = false;
-    try {
-      rec.current?.abort();
-    } catch {
-      /* ignore */
-    }
-    rec.current = null;
-    if (recorder.current?.state === "recording") {
-      try {
-        recorder.current.stop();
-      } catch {
-        /* ignore */
-      }
-    }
-    recorder.current = null;
+  const stopStream = () => {
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
     void audioCtx.current?.close().catch(() => {});
@@ -133,13 +94,38 @@ export function ReadAloud({
     setLevel(0);
   };
 
+  const teardown = () => {
+    clearTimers();
+    if (recorder.current?.state === "recording") {
+      stopping.current = true;
+      try {
+        recorder.current.stop();
+      } catch {
+        /* ignore */
+      }
+    }
+    recorder.current = null;
+    stopStream();
+  };
+
+  useEffect(() => onAsrState(setAsr), []);
+
+  // 预热本机模型：进到这一关就开始解包，第一次点麦克风就不用等
+  useEffect(() => {
+    let alive = true;
+    warmAsr().catch(() => {
+      if (alive) setEngine("replay");
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   useEffect(() => {
     teardown();
-    setMode(recognitionCtor() ? "asr" : "record");
     setPhase("idle");
     setReason("");
     setHeard("");
-    setLive("");
     setScore(null);
     setTries(0);
     if (clipUrl.current) URL.revokeObjectURL(clipUrl.current);
@@ -158,74 +144,21 @@ export function ReadAloud({
     [],
   );
 
-  /** 单独申请一次麦克风权限：让权限弹窗在开始收音之前就被点掉。 */
-  const ensureMic = async (): Promise<boolean> => {
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) return false;
-      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-      s.getTracks().forEach((t) => t.stop());
-      return true;
-    } catch {
-      return false;
-    }
-  };
+  /* ---------------- 录音 ---------------- */
 
-  /* ---------------- 语音识别（主力） ---------------- */
-
-  const finishAsr = (opts: { silent?: boolean } = {}) => {
-    if (finished.current) return;
-    finished.current = true;
-    clearTimers();
-    listening.current = false;
-    const alts = candidates.current.filter(Boolean);
-    try {
-      rec.current?.stop();
-    } catch {
-      /* ignore */
-    }
-    rec.current = null;
-
-    if (!alts.length) {
-      setPhase("idle");
-      setScore(null);
-      setHeard("");
-      setLive("");
-      setReason(
-        opts.silent || !sawSound.current
-          ? "没有收到声音。看一眼麦克风有没有被静音、系统输入设备是不是选了这个麦，然后再来一次。"
-          : "听到动静了，但没识别出单词。把词读完整、读完停一下再来。",
-      );
-      return;
-    }
-
-    const res = scorePronunciation(entry.w, alts);
-    setHeard(res.heard || alts[0]);
-    setScore(res.score);
-    setPhase("scored");
-    setTries((n) => n + 1);
-    if (store.get().settings.sfx) void cue(res.score >= SPEAK_PASS ? "correct" : "wrong");
-    onScore?.(res.score, res.heard || alts[0]);
-  };
-
-  const startAsr = async () => {
-    const Ctor = recognitionCtor();
-    if (!Ctor) {
-      setMode("record");
-      setReason("这台设备没有语音识别服务，改用「录音回放」，听自己的录音自己判断。");
-      return;
-    }
+  const start = async () => {
     stopAudio();
-    finished.current = false;
-    candidates.current = [];
-    sawSound.current = false;
+    stopping.current = false;
     setScore(null);
     setHeard("");
-    setLive("");
     setPhase("arming");
     setReason("正在打开麦克风……");
 
-    const ok = await ensureMic();
-    if (!ok) {
+    // 先单独申请权限，权限弹窗没点完之前不开始计时
+    try {
+      const probe = await navigator.mediaDevices.getUserMedia({ audio: true });
+      probe.getTracks().forEach((t) => t.stop());
+    } catch {
       setPhase("blocked");
       setReason(
         "没有拿到麦克风权限。桌面版请到「系统设置 → 隐私与安全性 → 麦克风」里允许雅词Folio；浏览器请点地址栏的麦克风图标允许后重试。",
@@ -233,211 +166,198 @@ export function ReadAloud({
       return;
     }
 
-    const r = new Ctor();
-    r.lang = accent === "us" ? "en-US" : "en-GB";
-    r.interimResults = true;
-    r.continuous = true;
-    r.maxAlternatives = 5;
-
-    r.onaudiostart = () => setReason("麦克风已通，请读出来……");
-    r.onsoundstart = () => {
-      sawSound.current = true;
-    };
-    r.onresult = (ev) => {
-      let best = "";
-      for (let i = 0; i < ev.results.length; i++) {
-        const group = ev.results[i];
-        for (let k = 0; k < group.length; k++) {
-          const t = group[k]?.transcript?.trim();
-          if (!t) continue;
-          if (group.isFinal || t.length > best.length) best = t;
-          if (group.isFinal) candidates.current.push(t);
-          else if (t.length > 1) candidates.current.push(t);
-        }
-      }
-      if (best) {
-        setLive(best);
-        setReason("听到了，继续说……读完整，停一下会自动结束。");
-      }
-      lastResultAt.current = Date.now();
-    };
-    r.onspeechend = () => {
-      // 引擎判断这句读完了，等结果落地再结算
-      window.setTimeout(() => {
-        if (listening.current && Date.now() - lastResultAt.current >= 600) finishAsr();
-      }, 800);
-    };
-    r.onerror = (ev) => {
-      if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
-        finished.current = true;
-        clearTimers();
-        listening.current = false;
-        setPhase("blocked");
-        setReason("麦克风被拒绝或被其他程序占用。可以改用「录音回放」，或者先跳过这一关。");
-      } else if (ev.error === "network") {
-        finished.current = true;
-        clearTimers();
-        listening.current = false;
-        setPhase("blocked");
-        setReason("语音识别服务连不上（部分桌面版外壳不带在线识别）。可以改用「录音回放」自评，或先跳过。");
-      } else if (ev.error === "no-speech") {
-        finishAsr({ silent: true });
-      } else if (ev.error === "aborted") {
-        /* 自己 stop() 触发，忽略 */
-      } else {
-        finishAsr();
-      }
-    };
-    r.onend = () => {
-      if (listening.current) finishAsr();
-    };
-
-    rec.current = r;
-    listening.current = true;
-    startedAt.current = Date.now();
-    lastResultAt.current = Date.now();
-    setPhase("listening");
-    setReason("正在听……把整个单词读出来");
-
+    let s: MediaStream;
     try {
-      r.start();
-    } catch {
-      listening.current = false;
-      setPhase("idle");
-      setReason("麦克风没能启动，再点一次试试。");
-      return;
-    }
-
-    ticker.current = window.setInterval(() => {
-      if (!listening.current) return;
-      const now = Date.now();
-      const hasResult = candidates.current.length > 0;
-      if (hasResult && now - lastResultAt.current > SILENCE_MS) {
-        finishAsr();
-        return;
-      }
-      if (!hasResult && !sawSound.current && now - startedAt.current > NO_SOUND_HINT_MS) {
-        setReason("还没听到声音……靠近一点，用正常音量读一遍就行。");
-      }
-      if (now - startedAt.current > HARD_LIMIT_MS) finishAsr();
-    }, 200);
-  };
-
-  const stopAsr = () => {
-    if (candidates.current.length) {
-      finishAsr();
-      return;
-    }
-    clearTimers();
-    listening.current = false;
-    try {
-      rec.current?.stop();
-    } catch {
-      /* ignore */
-    }
-    rec.current = null;
-    setPhase("idle");
-    setReason("这一遍没收到音，再点一次麦克风。");
-  };
-
-  /* ---------------- 录音回放（降级模式） ---------------- */
-
-  const startRec = async () => {
-    stopAudio();
-    setReason("正在打开麦克风……");
-    try {
-      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.current = s;
-      chunks.current = [];
-      const mr = new MediaRecorder(s);
-      recorder.current = mr;
-      mr.ondataavailable = (e) => {
-        if (e.data.size) chunks.current.push(e.data);
-      };
-      mr.onstop = () => {
-        const blob = new Blob(chunks.current, { type: mr.mimeType || "audio/webm" });
-        if (clipUrl.current) URL.revokeObjectURL(clipUrl.current);
-        clipUrl.current = URL.createObjectURL(blob);
-        setClip(clipUrl.current);
-        setPhase("scored");
-        setTries((n) => n + 1);
-        setReason("听一遍自己的录音：重音、尾音、连读都对上了就点继续。");
-        s.getTracks().forEach((t) => t.stop());
-        if (meter.current) window.cancelAnimationFrame(meter.current);
-        setLevel(0);
-      };
-      mr.start();
-      setPhase("listening");
-      setReason("正在录音……读完点一下方块结束（最长 8 秒）");
-
-      const ctx = new AudioContext();
-      audioCtx.current = ctx;
-      const src = ctx.createMediaStreamSource(s);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 1024;
-      src.connect(analyser);
-      const buf = new Uint8Array(analyser.fftSize);
-      const plot = () => {
-        analyser.getByteTimeDomainData(buf);
-        let sum = 0;
-        for (let i = 0; i < buf.length; i++) {
-          const v = (buf[i] - 128) / 128;
-          sum += v * v;
-        }
-        setLevel(Math.min(1, Math.sqrt(sum / buf.length) * 6));
-        meter.current = window.requestAnimationFrame(plot);
-      };
-      plot();
-
-      window.setTimeout(() => {
-        if (mr.state === "recording") mr.stop();
-      }, REC_MAX_MS);
+      s = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
+      });
     } catch {
       setPhase("blocked");
-      setReason("没能打开麦克风，检查系统输入设备或权限后再试。");
+      setReason("麦克风被别的程序占用了。关掉正在录音的软件，再点一次。");
+      return;
     }
+
+    stream.current = s;
+    chunks.current = [];
+    let mr: MediaRecorder;
+    try {
+      mr = new MediaRecorder(s);
+    } catch {
+      setEngine("replay");
+      stopStream();
+      setPhase("idle");
+      setReason("这台设备不支持录音，改用「录音回放」也不行，可以点「先不读」继续。");
+      return;
+    }
+    recorder.current = mr;
+
+    mr.ondataavailable = (e) => {
+      if (e.data.size) chunks.current.push(e.data);
+    };
+    mr.onstop = () => {
+      void afterStop(mr.mimeType || "audio/webm");
+    };
+
+    mr.start(250);
+    setPhase("listening");
+    setReason("正在听……把这个词读出来，读完停一下会自动结束");
+    startedAt.current = Date.now();
+    spokeAt.current = 0;
+    lastVoiceAt.current = 0;
+    noiseFloor.current = 1;
+
+    // 音量表 + 自动断句
+    const ctx = new AudioContext();
+    audioCtx.current = ctx;
+    const src = ctx.createMediaStreamSource(s);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    src.connect(analyser);
+    const buf = new Float32Array(analyser.fftSize);
+
+    const meterLoop = () => {
+      analyser.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+      const rms = Math.sqrt(sum / buf.length);
+      setLevel(Math.min(1, rms * 7));
+
+      // 前 400ms 当作环境噪声，之后用"噪声底 ×3"和固定门槛取大
+      const now = Date.now();
+      if (now - startedAt.current < 400) noiseFloor.current = Math.min(noiseFloor.current, Math.max(0.002, rms));
+      const gate = Math.max(SPEECH_RMS, noiseFloor.current * 3);
+      if (rms >= gate) {
+        if (!spokeAt.current) spokeAt.current = now;
+        lastVoiceAt.current = now;
+      }
+
+      if (!stopping.current) {
+        if (spokeAt.current && now - lastVoiceAt.current > END_SILENCE_MS) {
+          finish("done");
+          return;
+        }
+        if (!spokeAt.current && now - startedAt.current > NO_SPEECH_MS) {
+          finish("silent");
+          return;
+        }
+      }
+      meter.current = window.requestAnimationFrame(meterLoop);
+    };
+    meterLoop();
+
+    capTimer.current = window.setTimeout(() => finish("cap"), MAX_MS);
   };
 
-  const stopRec = () => {
-    if (recorder.current?.state === "recording") recorder.current.stop();
-    void audioCtx.current?.close().catch(() => {});
-    audioCtx.current = null;
-    if (meter.current) window.cancelAnimationFrame(meter.current);
-    setLevel(0);
+  const finish = (why: "done" | "manual" | "cap" | "silent") => {
+    if (stopping.current) return;
+    stopping.current = true;
+    clearTimers();
+    if (why === "silent") {
+      // 完全没听到人声：直接停掉，不进入识别，不扣次数
+      if (recorder.current?.state === "recording") {
+        try {
+          recorder.current.stop();
+        } catch {
+          /* ignore */
+        }
+      }
+      stopStream();
+      setPhase("idle");
+      setReason("一直没听到声音。看一眼麦克风有没有被静音、系统输入设备是不是选了这个麦，然后再来一次。");
+      return;
+    }
+    if (recorder.current?.state === "recording") {
+      try {
+        recorder.current.stop();
+      } catch {
+        /* ignore */
+      }
+    }
+    stopStream();
+  };
+
+  const afterStop = async (mime: string) => {
+    const blob = new Blob(chunks.current, { type: mime });
+    chunks.current = [];
+    if (clipUrl.current) URL.revokeObjectURL(clipUrl.current);
+    clipUrl.current = URL.createObjectURL(blob);
+    setClip(clipUrl.current);
+
+    const voiced = spokeAt.current && lastVoiceAt.current - spokeAt.current >= MIN_SPEECH_MS;
+
+    if (engine === "replay") {
+      setPhase("scored");
+      setTries((n) => n + 1);
+      setReason("听一遍自己的录音：重音、尾音、连读都对上了就点继续。");
+      return;
+    }
+
+    if (!voiced) {
+      setPhase("idle");
+      setReason("这一遍太短了，没听到完整的词。把整个词读完，停一下再来。");
+      return;
+    }
+
+    setPhase("thinking");
+    setReason("正在识别这一遍录音……");
+    let text = "";
+    try {
+      const { samples, sampleRate } = await decodeClip(blob);
+      text = await recognize(samples, sampleRate);
+    } catch {
+      setEngine("replay");
+      setPhase("scored");
+      setTries((n) => n + 1);
+      setReason("本机识别引擎没能启动，改成回放自评。听一遍自己的录音，对上了就继续。");
+      return;
+    }
+
+    if (!text) {
+      setPhase("idle");
+      setReason("听到声音了，但没识别出单词。把词读完整、读完停一下，再来一遍。");
+      return;
+    }
+
+    const res = scorePronunciation(entry.w, [text]);
+    setHeard(res.heard || text);
+    setScore(res.score);
+    setPhase("scored");
+    setTries((n) => n + 1);
+    if (store.get().settings.sfx) void cue(res.score >= SPEAK_PASS ? "correct" : "wrong");
+    onScore?.(res.score, res.heard || text);
   };
 
   /* ---------------- 交互 ---------------- */
 
   const primary = () => {
-    if (mode === "record") {
-      if (phase === "listening") stopRec();
-      else void startRec();
-      return;
-    }
-    if (phase === "listening") stopAsr();
-    else if (phase !== "arming") void startAsr();
+    if (phase === "listening") finish("manual");
+    else if (phase !== "arming" && phase !== "thinking") void start();
   };
 
   const retry = () => {
     setScore(null);
     setHeard("");
-    setLive("");
-    setClip(null);
     setPhase("idle");
     setReason("");
-    if (mode === "record") void startRec();
-    else void startAsr();
+    void start();
   };
 
   const verdict = score === null ? null : speakVerdict(score);
   const passed = score !== null && score >= SPEAK_PASS;
   const exhausted = tries >= MAX_TRIES;
-  const listeningNow = phase === "listening" || phase === "arming";
+  const busy = phase === "listening" || phase === "arming" || phase === "thinking";
 
   const commit = (held: boolean) => {
     teardown();
     onDone({ held, score, heard });
   };
+
+  const idleTip =
+    engine === "replay"
+      ? "点一下麦克风录音，读完回放自己判断"
+      : asr === "failed"
+        ? "本机识别引擎不可用，可以点麦克风用回放自评"
+        : "点一下麦克风，把这个词读出来";
 
   return (
     <section className="loop-stage read-stage">
@@ -461,9 +381,9 @@ export function ReadAloud({
         {score === null ? (
           <>
             <button
-              className={`read-mic ${listeningNow ? "is-live" : ""}`}
+              className={`read-mic ${busy ? "is-live" : ""}`}
               onClick={primary}
-              disabled={phase === "blocked"}
+              disabled={phase === "blocked" || phase === "thinking"}
               aria-label={phase === "listening" ? "结束录音" : "开始朗读"}
               style={level ? ({ "--level": level } as CSSProperties) : undefined}
             >
@@ -473,25 +393,28 @@ export function ReadAloud({
             <p className="read-tip" role="status">
               {phase === "arming"
                 ? "正在打开麦克风……"
-                : phase === "listening"
-                  ? mode === "record"
-                    ? "正在录音……读完点方块结束"
-                    : "正在听……读完停一下会自动结束"
-                  : reason ||
-                    (mode === "record" ? "点一下麦克风录音，读完回放自己判断" : "点一下麦克风，把这个词读出来")}
+                : phase === "thinking"
+                  ? "正在识别这一遍录音……"
+                  : phase === "listening"
+                    ? "正在听……读完停一下会自动结束"
+                    : reason || idleTip}
             </p>
-            {mode === "asr" && phase === "listening" && (
-              <p className="read-heard" lang="en">
-                {live ? `听到：${live}` : "……"}
+            {phase === "listening" && (
+              <p className="read-heard">
+                {spokeAt.current
+                  ? "听到了，继续读完"
+                  : level > 0.02
+                    ? "有声音，读出来就行"
+                    : "还没听到声音，凑近一点"}
               </p>
             )}
-            {mode === "record" && phase === "listening" && (
-              <p className="read-heard">{level > 0.02 ? "正在收音，音量正常" : "音量偏低，凑近一点"}</p>
+            {phase === "idle" && engine === "local" && asr === "loading" && (
+              <p className="read-heard">本机语音引擎准备中（第一次约 1 秒）…</p>
             )}
           </>
         ) : (
           <>
-            {mode === "record" ? (
+            {engine === "replay" ? (
               <>
                 <div className="read-score is-pass">
                   <Check size={24} />
@@ -513,6 +436,11 @@ export function ReadAloud({
                 <p className="read-heard" lang="en">
                   听到：{heard || "（没有识别到单词）"}
                 </p>
+                {clip && (
+                  <audio className="read-clip" controls src={clip} preload="metadata">
+                    <track kind="captions" />
+                  </audio>
+                )}
                 <p className="read-tip">
                   {passed
                     ? "这一关的朗读过了。"
@@ -529,10 +457,10 @@ export function ReadAloud({
           {score !== null && (
             <>
               <button
-                className={`btn ${passed || mode === "record" ? "btn-primary" : "btn-ghost"}`}
-                onClick={() => commit(passed || mode === "record")}
+                className={`btn ${passed || engine === "replay" ? "btn-primary" : "btn-ghost"}`}
+                onClick={() => commit(passed || engine === "replay")}
               >
-                {mode === "record" ? "读对了，继续" : "下一个"}
+                {engine === "replay" ? "读对了，继续" : "下一个"}
               </button>
               {!passed && !exhausted && (
                 <button className="btn btn-ghost" onClick={retry}>
@@ -543,8 +471,15 @@ export function ReadAloud({
           )}
           {phase === "blocked" && (
             <>
-              <button className="btn btn-ghost" onClick={() => setMode(mode === "asr" ? "record" : "asr")}>
-                <Play size={15} /> 改用{mode === "asr" ? "录音回放" : "语音识别"}
+              <button
+                className="btn btn-ghost"
+                onClick={() => {
+                  setEngine(engine === "local" ? "replay" : "local");
+                  setPhase("idle");
+                  setReason("");
+                }}
+              >
+                <Play size={15} /> 改用{engine === "local" ? "录音回放" : "本机识别"}
               </button>
               <button className="btn btn-primary" onClick={() => commit(false)}>
                 跳过朗读
@@ -559,7 +494,7 @@ export function ReadAloud({
         </div>
       </div>
       <p className="muted read-foot">
-        60 分算过；读得越准分越高，85 分以上是很标准。没听到声音、没识别出单词都不扣次数。
+        <Volume2 size={13} /> 语音在本机识别，不上传、不用联网。60 分算过；没听到声音、没识别出单词都不扣次数。
       </p>
     </section>
   );
