@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="8" fill="#C4573A" />
+  <rect x="3.6" y="3.6" width="24.8" height="24.8" rx="6" fill="none" stroke="#F3ECDF" stroke-width="1" opacity="0.62" />
+  <text x="16" y="23.2" text-anchor="middle" font-family="Songti SC, STSong, Noto Serif SC, Source Han Serif SC, serif" font-size="15.4" font-weight="700" fill="#F3ECDF">雅</text>
+</svg>
