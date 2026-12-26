@@ -136,8 +136,8 @@ npm run check:atlas  # 词库结构与媒体完整性校验
 
 | 平台 | 产物 | 用法 |
 | --- | --- | --- |
-| macOS（Apple 芯片 arm64） | `雅词Folio-1.3.0-mac.dmg` | 打开 dmg，把雅词Folio 拖进「应用程序」 |
-| Windows 10/11 x64 | `雅词Folio-1.3.0-win-x64-setup.exe` | 双击安装向导，装到当前用户目录，自动建快捷方式 |
+| macOS（Apple 芯片 arm64） | `雅词Folio-1.3.1-mac.dmg` | 打开 dmg，把雅词Folio 拖进「应用程序」 |
+| Windows 10/11 x64 | `雅词Folio-1.3.1-win-x64-setup.exe` | 双击安装向导，装到当前用户目录，自动建快捷方式 |
 
 自己打一遍：
 

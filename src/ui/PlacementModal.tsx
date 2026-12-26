@@ -40,6 +40,7 @@ export function PlacementModal({ open, onClose, onApplied }: PlacementModalProps
   const atlas = useAtlas();
   const accent = useStore((s) => s.settings.accent);
   const sfx = useStore((s) => s.settings.sfx);
+  const autoplay = useStore((s) => s.settings.autoplay);
 
   const [state, setState] = useState<PlacementState>(() => createPlacement());
   const [picked, setPicked] = useState<string | null>(null);
@@ -68,6 +69,13 @@ export function PlacementModal({ open, onClose, onApplied }: PlacementModalProps
     const alt = accent === "uk" ? "us" : "uk";
     return atlas.audio(ref, accent) ?? atlas.audio(ref, alt);
   }, [atlas, question, accent]);
+
+  // 测词汇量是"听音辨义"：每道识别题出现就该先读出来，别让学习者对着哑词猜。
+  useEffect(() => {
+    if (!open || done || !question || question.kind !== "recognize" || !autoplay) return;
+    const t = window.setTimeout(() => void play(currentAudioUrl, question.word, accent), 240);
+    return () => window.clearTimeout(t);
+  }, [open, done, question, currentAudioUrl, accent, autoplay]);
 
   // Reset the test cleanly each time the modal opens.
   useEffect(() => {

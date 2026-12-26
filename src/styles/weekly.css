@@ -245,3 +245,96 @@
     max-height: 88dvh;
   }
 }
+
+/* 词与读音：音标和喇叭排一行，替代原来只有音标的一行。 */
+.weekly-pron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+.weekly-pron .weekly-ipa { margin: 0; }
+
+/* 结果页：这次漏掉的词 */
+.weekly-missed {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  max-height: min(32vh, 250px);
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper-2);
+  text-align: left;
+}
+.weekly-missed-title {
+  margin: 0 0 10px;
+  font: 600 11.5px/1 var(--mono, mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.weekly-missed ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0 6px 0 0;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.weekly-missed ul::-webkit-scrollbar {
+  width: 6px;
+}
+.weekly-missed ul::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 3px;
+}
+.weekly-missed li {
+  display: grid;
+  grid-template-columns: minmax(80px, auto) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.weekly-missed li b {
+  font: 500 14.5px/1.2 var(--serif);
+  color: var(--ink);
+}
+.weekly-missed-tip {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.weekly-sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  font: 500 11.5px/1 var(--mono, mono);
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: color 0.18s var(--ease), border-color 0.18s var(--ease), background 0.18s var(--ease);
+}
+.weekly-sound:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+.weekly-sound.is-on {
+  color: var(--accent, #8c3b2e);
+  border-color: color-mix(in oklab, var(--accent, #8c3b2e) 35%, var(--line));
+  background: color-mix(in oklab, var(--accent, #8c3b2e) 7%, transparent);
+}
+.weekly-top .weekly-close {
+  margin-left: 4px;
+}
