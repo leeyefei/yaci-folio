@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { InkArt } from "./InkArt";
+import { WordArt } from "./WordArt";
 
 const HUES = ["#C4573A", "#7F9B77", "#D9A03A", "#5F7FA3", "#A86B8C", "#4E7C76"];
 
@@ -7,6 +7,7 @@ const HUES = ["#C4573A", "#7F9B77", "#D9A03A", "#5F7FA3", "#A86B8C", "#4E7C76"];
 export function Illustration({
   src,
   word,
+  zh = "",
   topic = 0,
   className = "",
   eager = false,
@@ -14,6 +15,8 @@ export function Illustration({
 }: {
   src: string | null;
   word: string;
+  /** 中文释义，用来挑选插画题材（动物／食物／交通…）。 */
+  zh?: string;
   topic?: number;
   className?: string;
   eager?: boolean;
@@ -45,7 +48,7 @@ export function Illustration({
           style={{ "--hue": hue, "--len": Math.max(4, word.length) } as React.CSSProperties}
           aria-hidden="true"
         >
-          <InkArt word={word} hue={hue} />
+          <WordArt word={word} zh={zh} hue={hue} />
           <span className="plate-initial">{word.slice(0, 1)}</span>
           <span className="plate-word">{word}</span>
           <i className="plate-rule" />

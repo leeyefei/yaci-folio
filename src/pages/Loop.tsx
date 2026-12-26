@@ -228,7 +228,7 @@ function QuizStage({ entries, wordCount, onDone }: { entries: Entry[]; wordCount
       </p>
       <div className="loop-quiz">
         <div className="loop-quiz-art">
-          <Illustration src={atlas.img(e)} word={e.w} topic={0} eager />
+          <Illustration src={atlas.img(e)} word={e.w} zh={e.senses[0]?.zh ?? ""} topic={0} eager />
         </div>
         <div className="loop-quiz-body">
           <div className="loop-word">

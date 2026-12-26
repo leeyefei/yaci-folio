@@ -802,6 +802,7 @@ function VirtualGrid({
             <Illustration
               src={atlas.img(w, "thumb")}
               word={w.word}
+              zh={w.zh}
               topic={w.topic}
             />
             <span className="tile-no">
@@ -867,6 +868,7 @@ function VirtualList({
             <Illustration
               src={atlas.img(w, "thumb")}
               word={w.word}
+              zh={w.zh}
               topic={w.topic}
               className="row-art"
             />

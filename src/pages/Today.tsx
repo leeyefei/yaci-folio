@@ -188,7 +188,7 @@ export function Today({ paused = false }: { paused?: boolean }) {
           {teaser.length > 0 && (
             <div className="teaser" aria-label="今天将遇见的新词">
               {teaser.map((w, i) => (
-                <Illustration key={w.id} src={atlas.img(w, "thumb")} word={w.word} topic={w.topic} className={`teaser-${i}`} />
+                <Illustration key={w.id} src={atlas.img(w, "thumb")} word={w.word} zh={w.zh} topic={w.topic} className={`teaser-${i}`} />
               ))}
               <span>今天会遇见它们</span>
             </div>
@@ -432,7 +432,7 @@ function WordOfDay() {
   if (!pick) return null;
   return (
     <section className="panel wotd" onClick={() => openWord(pick.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openWord(pick.id)} aria-label={`今日一词：${pick.word}`}>
-      <Illustration src={atlas.img(pick)} word={pick.word} topic={pick.topic} className="wotd-art" />
+      <Illustration src={atlas.img(pick)} word={pick.word} zh={pick.zh} topic={pick.topic} className="wotd-art" />
       <div className="wotd-body">
         <h3 className="eyebrow">今日一词</h3>
         <p className="wotd-word" lang="en">

@@ -70,7 +70,7 @@ export function Palette({ open, onClose }: { open: boolean; onClose: () => void 
               onMouseEnter={() => setSel(i)}
               onClick={() => pick(w)}
             >
-              <Illustration src={atlas.img(w, "thumb")} word={w.word} topic={w.topic} className="palette-thumb" />
+              <Illustration src={atlas.img(w, "thumb")} word={w.word} zh={w.zh} topic={w.topic} className="palette-thumb" />
               <span className="palette-word" lang="en">
                 {w.word}
               </span>

@@ -312,7 +312,7 @@ function Quiz({ step, session, onRetry }: { step: Step & { kind: QuizKind }; ses
         )}
         {variant === "picture" && (
           <div className="prompt-picture">
-            <Illustration src={atlas.img(entry)} word={entry.w} topic={ref.topic} eager />
+            <Illustration src={atlas.img(entry)} word={entry.w} zh={entry.senses[0]?.zh ?? ""} topic={ref.topic} eager />
             <p className="cloze" lang="en">
               {sentence ? (
                 <>
@@ -450,7 +450,7 @@ function SpellPrompt({ entry, refw, hints, onSpeak }: { entry: Entry; refw: Word
   void hints;
   return (
     <div className="prompt-spell">
-      <Illustration src={atlas.img(entry)} word={entry.w} topic={refw.topic} eager className="spell-art" />
+      <Illustration src={atlas.img(entry)} word={entry.w} zh={entry.senses[0]?.zh ?? ""} topic={refw.topic} eager className="spell-art" />
       <div>
         <p className="spell-zh">
           <span className="pos">{entry.senses[0].pos}</span> {entry.senses[0].zh}
@@ -725,7 +725,7 @@ function Feedback({ entry, refw, correct, onNext }: { entry: Entry; refw: WordRe
   return (
     <div className={`feedback ${correct ? "is-right" : "is-wrong"}`} role="status">
       <div className="feedback-inner">
-        <Illustration src={atlas.img(entry, "thumb")} word={entry.w} topic={refw.topic} className="feedback-art" />
+        <Illustration src={atlas.img(entry, "thumb")} word={entry.w} zh={entry.senses[0]?.zh ?? ""} topic={refw.topic} className="feedback-art" />
         <div className="feedback-text">
           <p className="feedback-verdict">{correct ? "答对了" : "没关系，记住它"}</p>
           <p className="feedback-word">
@@ -828,7 +828,7 @@ function Summary({ session }: { session: ActiveSession }) {
         <ul className="summary-words">
           {words.map((w) => (
             <li key={w.id} className={session.graded[w.id] === Rating.Again ? "is-wrong" : ""}>
-              <Illustration src={atlas.img(w, "thumb")} word={w.word} topic={w.topic} />
+              <Illustration src={atlas.img(w, "thumb")} word={w.word} zh={w.zh} topic={w.topic} />
               <span lang="en">{w.word}</span>
               <small>{w.zh}</small>
             </li>

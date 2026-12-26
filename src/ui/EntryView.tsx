@@ -142,6 +142,7 @@ export function EntryView({
         <Illustration
           src={atlas.img(entry)}
           word={entry.w}
+          zh={entry.senses[0]?.zh ?? ""}
           topic={topicIdx}
           eager={eager}
           alt={`${entry.w} 插画`}

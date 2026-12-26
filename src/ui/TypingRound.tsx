@@ -303,7 +303,7 @@ export function TypingRound({
       <section className="typing-stage" onClick={() => input.current?.focus()}>
         {mode === "word" && (
           <div className="typing-cue">
-            <Illustration src={atlas.img(e)} word={e.w} topic={0} eager />
+            <Illustration src={atlas.img(e)} word={e.w} zh={e.senses[0]?.zh ?? ""} topic={0} eager />
             <p>
               <span className="pos">{e.senses[0].pos}</span> {e.senses[0].zh}
             </p>

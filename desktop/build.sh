@@ -52,6 +52,7 @@ cp "$HERE/package.json" "$HERE/main.cjs" "$WORK/win/resources/app/"
 cp -cR "$ROOT/dist" "$WORK/win/resources/app/dist"
 mv "$WORK/win/electron.exe" "$WORK/win/雅词Folio.exe"
 cp "$HERE/windows-使用说明.txt" "$WORK/win/使用说明.txt"
-(cd "$WORK" && zip -rq -y "$ROOT/../雅词Folio-$VERSION-win-x64.zip" win)
 
-echo "完成：雅词Folio-$VERSION-mac.dmg / 雅词Folio-$VERSION-win-x64.zip"
+# 说明：Windows 只出安装版 setup.exe（由 desktop/build-win-exe.sh 用 NSIS 打包），
+# 不再另外产出免安装 zip；$WORK/win 目录就是安装包的内容来源。
+echo "完成：雅词Folio-$VERSION-mac.dmg（Windows 安装包请继续跑 desktop/build-win-exe.sh）"

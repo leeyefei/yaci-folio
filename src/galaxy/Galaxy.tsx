@@ -348,7 +348,7 @@ export function Galaxy({
           style={{ transform: `translate(${Math.min(hover.x + 18, (canvas.current?.clientWidth ?? 0) - 260)}px, ${Math.max(8, hover.y - 46)}px)` }}
           onClick={() => openWord(hover.ref.id)}
         >
-          <Illustration src={atlas.img(hover.ref, "thumb")} word={hover.ref.word} topic={hover.ref.topic} />
+          <Illustration src={atlas.img(hover.ref, "thumb")} word={hover.ref.word} zh={hover.ref.zh} topic={hover.ref.topic} />
           <span>
             <b lang="en">{hover.ref.word}</b>
             <small>{hover.ref.zh}</small>
