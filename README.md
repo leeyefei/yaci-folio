@@ -106,6 +106,9 @@ npx vite --host 0.0.0.0
 | 例句 | 14,596 条，日常与雅思语境，附中文 | [`docs/dataset.md`](docs/dataset.md) |
 | 插画 | 7,298 幅，512px WebP（含缩略图） | [`public/atlas/img/`](public/atlas/img/) |
 | 录音 | 29,192 段，英音、美音、两句例句朗读 | [`public/atlas/audio/`](public/atlas/audio/) |
+| 词书 | 7 本，20,907 词：雅思 + 人教小学/初中/高中 + 四级/六级/考研 | [`public/books/`](public/books/) |
+
+课本与考纲词书不带自己的图片文件，而是按中文释义逐词比对雅思图鉴再决定是否复用：`scripts/attach-shared-pictures.py` 生成 `public/books/<book>/pictures.json` 白名单（释义相似度过 0.5 才算同一个词），`src/atlas/data.ts` 的 `img()` 在本词书没有图时回落到 `/atlas/img/<word>.webp`。六本书 20,907 个词里有 13,702（66%）用上了真实插画；剩下没有合适插画的词，由 `src/lib/motifs.ts` 按义项挑题材生成线稿，题材也对不上时落成山水留白，不会硬凑一张与词义无关的图。
 
 音频统一为单声道 MP3，分档处理：单词与日常例句为真人录音；雅思语境例句中 6,287 段为本地语音合成补录（统一 −18 LUFS / 峰值 −3 dB），音色与真人不同，但清晰度经过校验——长句按标点切分、调节气口，避免整句连读发糊。
 

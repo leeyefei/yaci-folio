@@ -4,6 +4,18 @@ import { MEDIA } from "./types";
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const ATLAS_BASE = (import.meta.env.VITE_ATLAS_BASE_URL || `${BASE}/atlas`).replace(/\/$/, "");
 
+/** 每本词书的共享插画清单（可能不存在，雅思本身没有）。 */
+async function loadSharedPictures(root: string): Promise<Set<string>> {
+  try {
+    const res = await fetch(`${root}/pictures.json`, { cache: "force-cache" });
+    if (!res.ok) return new Set();
+    const data = (await res.json()) as { words?: string[] };
+    return new Set((data.words ?? []).map((w) => w.toLowerCase()));
+  } catch {
+    return new Set();
+  }
+}
+
 function indexByWord(words: WordRef[]) {
   const map = new Map<string, WordRef>();
   for (const w of words) {
@@ -43,6 +55,9 @@ export async function loadOpenAtlas(atlasBase: string = ATLAS_BASE): Promise<Atl
     media: r[6],
     order,
   }));
+  // 词书自己多半没有图。雅思图鉴的 7,298 张插画按词形共享过来，
+  // pictures.json 只列「同形且释义对得上」的词，避免图文不符。
+  const shared = await loadSharedPictures(root);
   const byId = new Map(words.map((w) => [w.id, w]));
   const byWord = indexByWord(words);
   const cache = new Map<string, Entry>();
@@ -89,10 +104,14 @@ export async function loadOpenAtlas(atlasBase: string = ATLAS_BASE): Promise<Atl
       if (!e) throw new Error(`没有找到词条 ${id}`);
       return e;
     },
-    img: (ref, size = "full") =>
-      ("media" in ref && typeof ref.media === "number" ? ref.media : (ref as Entry).m) & MEDIA.img
-        ? url(`${size === "thumb" ? "thumb" : "img"}/${ref.id}.webp`)
-        : null,
+    img: (ref, size = "full") => {
+      const dir = size === "thumb" ? "thumb" : "img";
+      const m = "media" in ref && typeof ref.media === "number" ? ref.media : (ref as Entry).m;
+      if (m & MEDIA.img) return url(`${dir}/${ref.id}.webp`);
+      const key = (("word" in ref ? ref.word : ref.w) || "").toLowerCase();
+      if (shared.has(key)) return `${ATLAS_BASE}/${dir}/${encodeURIComponent(key)}.webp`;
+      return null;
+    },
     audio(ref, kind) {
       const m = "media" in ref && typeof ref.media === "number" ? ref.media : (ref as Entry).m;
       const bit = MEDIA[kind];
