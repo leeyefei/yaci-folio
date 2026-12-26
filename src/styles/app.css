@@ -604,6 +604,7 @@ a:hover .mark,
   gap: 8px;
 }
 .logo-text b {
+  white-space: nowrap;
   display: inline-flex;
   align-items: flex-start;
   gap: 2px;
@@ -630,6 +631,7 @@ a:hover .mark,
   margin-left: 8px;
 }
 .topnav a {
+  white-space: nowrap;
   position: relative;
   height: 38px;
   padding: 0 14px;
@@ -5829,8 +5831,39 @@ a:hover .mark,
 }
 .book-hint-btn:hover { border-color: var(--terra); color: var(--terra); }
 
+@media (max-width: 1099px) {
+  .search-pill span,
+  .search-pill kbd {
+    display: none;
+  }
+  .search-pill {
+    padding: 0 11px;
+    min-width: 0;
+    margin-right: 2px;
+  }
+  .topnav a {
+    padding: 0 10px;
+  }
+  .topbar {
+    gap: 10px;
+  }
+}
+
+@media (max-width: 900px) {
+  .logo-text small {
+    display: none;
+  }
+  .topnav {
+    gap: 0;
+    margin-left: 2px;
+  }
+  .topnav a {
+    padding: 0 8px;
+  }
+}
+
 @media (max-width: 720px) {
-  .book-menu--top { display: none; }
+  .book-menu--top { display: none !important; }
   .book-menu--tab { display: flex; position: relative; }
   .book-menu-btn--tab {
     flex-direction: column;

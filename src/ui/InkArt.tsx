@@ -145,21 +145,6 @@ export function InkArt({ word, hue, className = "" }: { word: string; hue: strin
         </g>
       )}
 
-      {/* 印章：首字母 */}
-      <g opacity="0.75">
-        <rect x="80" y="80" width="12" height="12" rx="1.4" fill="none" stroke={hue} strokeWidth="0.8" />
-        <text
-          x="86"
-          y="88.6"
-          textAnchor="middle"
-          fontSize="7.4"
-          fontFamily="var(--serif)"
-          fontStyle="italic"
-          fill={hue}
-        >
-          {word.slice(0, 1)}
-        </text>
-      </g>
     </svg>
   );
 }
