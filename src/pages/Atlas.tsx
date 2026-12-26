@@ -116,6 +116,7 @@ export function AtlasPage({
   };
   const topic = route.topic;
   const level = route.level;
+  const exam = atlas.topics.some((t) => t[0] === "book" && t[1] === "考试");
 
   useEffect(() => {
     try {
@@ -288,6 +289,12 @@ export function AtlasPage({
                 <br className="br-sm" />
                 都有一幅画。
               </>
+            ) : exam ? (
+              <>
+                考纲上的词，
+                <br className="br-sm" />
+                一个一个过。
+              </>
             ) : (
               <>
                 课本上的词，
@@ -304,7 +311,7 @@ export function AtlasPage({
               </>
             ) : (
               <>
-                {atlas.count.toLocaleString()} 个课本词 · 音标与中文释义 · 按{" "}
+                {atlas.count.toLocaleString()} 个{exam ? "考纲词" : "课本词"} · 音标与中文释义 · 按{" "}
                 {atlas.cefr.join(" / ")}整理
               </>
             )}
@@ -804,9 +811,11 @@ function VirtualGrid({
               <span className="tile-word" lang="en">
                 {w.word}
               </span>
-              <span className={`tile-lv lv-${atlas.cefr[w.cefr]}`}>
-                {atlas.cefr[w.cefr]}
-              </span>
+              {atlas.cefr.length > 1 && (
+                <span className={`tile-lv lv-${atlas.cefr[w.cefr]}`}>
+                  {atlas.cefr[w.cefr]}
+                </span>
+              )}
               <span className="tile-zh">{glossFor(w, query)}</span>
             </span>
           </button>,

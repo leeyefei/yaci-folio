@@ -988,7 +988,8 @@ a:hover .mark,
 .plate-word {
   position: relative;
   font: italic 500 1px/1.05 var(--serif);
-  font-size: clamp(14px, calc(150cqw / var(--len)), 22cqw);
+  font-size: clamp(12px, calc(124cqw / var(--len)), 21cqw);
+  white-space: nowrap;
   font-variation-settings: "opsz" 72;
   text-align: center;
   overflow-wrap: anywhere;
@@ -5622,4 +5623,234 @@ a:hover .mark,
     width: 82px;
     height: 82px;
   }
+}
+
+/* ---------- 字画：程序化水墨图作为插画底 ---------- */
+.plate.is-ink { background: none; color: var(--hue); }
+.plate.is-ink::before { z-index: 1; }
+.plate.is-ink .plate-word,
+.plate.is-ink .plate-initial,
+.plate.is-ink .plate-rule { z-index: 2; }
+.plate.is-ink .ink-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.plate.is-ink .plate-word,
+.plate.is-ink .plate-initial {
+  text-shadow:
+    0 0 12px color-mix(in oklab, #f7f2e7 92%, transparent),
+    0 0 4px color-mix(in oklab, #f7f2e7 96%, transparent);
+}
+
+/* ---------- 顶栏「词书」下拉 ---------- */
+
+.book-menu { position: relative; display: flex; align-items: center; }
+.book-menu--tab { display: none; }
+.book-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink-2);
+  font: 500 13.5px/1 var(--sans);
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.book-menu-btn:hover { color: var(--ink); border-color: var(--terra-line, var(--terra)); }
+.book-menu-now {
+  color: var(--terra);
+  font-family: var(--serif);
+  font-weight: 600;
+}
+.book-menu-caret { opacity: 0.55; transition: transform 0.25s ease; }
+.book-menu.is-open .book-menu-caret { transform: rotate(180deg); }
+.book-menu.is-open .book-menu-btn { border-color: var(--terra); color: var(--ink); }
+
+.book-menu-scrim { display: none; }
+.book-menu-pop.is-sheet {
+  position: fixed;
+  top: auto;
+  left: 12px;
+  right: 12px;
+  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  width: auto;
+  max-height: min(76vh, 640px);
+  border-radius: 20px;
+  animation: sheet-up 0.26s cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+@keyframes sheet-up {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+
+.book-menu-pop {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 60;
+  width: 366px;
+  padding: 14px;
+  max-height: min(84vh, 700px);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--card);
+  box-shadow: 0 24px 60px -24px color-mix(in oklab, #000 45%, transparent);
+  animation: book-pop 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes book-pop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.book-menu-title {
+  margin: 2px 4px 10px;
+  font: 600 13px/1.4 var(--sans);
+  color: var(--ink-2);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.book-menu-title small { font-weight: 400; color: var(--ink-3); font-size: 11.5px; }
+.book-menu-list { display: grid; gap: 8px; }
+
+.book-menu-item {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card-2);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, transform 0.2s;
+}
+.book-menu-item:hover { border-color: var(--terra); transform: translateY(-1px); }
+.book-menu-item.is-on {
+  border-color: var(--terra);
+  background: color-mix(in oklab, var(--terra) 10%, var(--card));
+}
+.book-menu-pop .book-seal {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid color-mix(in oklab, var(--terra) 55%, transparent);
+  border-radius: 9px;
+  color: var(--terra);
+  font: 600 15px/1 var(--serif);
+  background: color-mix(in oklab, var(--terra) 8%, transparent);
+}
+.book-menu-pop .book-menu-item.is-on .book-seal {
+  background: var(--terra);
+  border-color: var(--terra);
+  color: var(--paper);
+}
+.book-menu-pop .book-text { display: grid; gap: 2px; min-width: 0; }
+.book-menu-pop .book-text b {
+  font: 600 14px/1.35 var(--serif);
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.book-menu-pop .book-text small {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.book-menu-pop .book-text em {
+  font-style: normal;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--ink-3);
+  opacity: 0.9;
+}
+.book-menu-pop .book-state {
+  justify-self: end;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+  background: color-mix(in oklab, var(--ink) 6%, transparent);
+  white-space: nowrap;
+}
+.book-menu-pop .book-menu-item.is-on .book-state {
+  color: var(--terra);
+  background: color-mix(in oklab, var(--terra) 16%, transparent);
+  font-weight: 600;
+}
+
+/* ---------- 我的页词书提示 ---------- */
+
+.book-hint {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card-2);
+}
+.book-hint-seal {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--terra);
+  color: var(--paper);
+  font: 600 17px/1 var(--serif);
+}
+.book-hint b { display: block; font: 600 14.5px/1.35 var(--serif); color: var(--ink); }
+.book-hint small { color: var(--ink-3); font-size: 12px; }
+.book-hint-btn {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.book-hint-btn:hover { border-color: var(--terra); color: var(--terra); }
+
+@media (max-width: 720px) {
+  .book-menu--top { display: none; }
+  .book-menu--tab { display: flex; position: relative; }
+  .book-menu-btn--tab {
+    flex-direction: column;
+    gap: 4px;
+    height: auto;
+    padding: 6px 2px 4px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--ink-3);
+    font-size: 11px;
+  }
+  .book-menu.is-open .book-menu-btn--tab { color: var(--terra); }
+  .book-menu-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgba(8, 10, 14, 0.55);
+    animation: book-fade 0.2s ease;
+  }
+  @keyframes book-fade { from { opacity: 0; } to { opacity: 1; } }
 }

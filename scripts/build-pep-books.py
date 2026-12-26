@@ -65,6 +65,27 @@ BOOKS = [
             ("PEP2019GaoZhong_XuanBi4.json", 1),
         ],
     },
+    {
+        "id": "cet4",
+        "name": "四级词汇（CET-4 大纲）",
+        "grades": ["四级大纲"],
+        "topic": "考试",
+        "files": [("cet4-outline.json", 0)],
+    },
+    {
+        "id": "cet6",
+        "name": "六级词汇（CET-6 大纲）",
+        "grades": ["六级大纲"],
+        "topic": "考试",
+        "files": [("cet6-outline.json", 0)],
+    },
+    {
+        "id": "kaoyan",
+        "name": "考研词汇（英语一）",
+        "grades": ["考研大纲"],
+        "topic": "考试",
+        "files": [("kaoyan-outline.json", 0)],
+    },
 ]
 
 CHUNK = 200
@@ -174,7 +195,7 @@ def build(book: dict, fetch_missing: bool) -> None:
         "examples": 0,
         "illustrated": 0,
         "chunk": CHUNK,
-        "topics": [["book", "课本"]],
+        "topics": [["book", book.get("topic", "课本")]],
         "cefr": book["grades"],
         "words": rows,
     }

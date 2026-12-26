@@ -1,6 +1,6 @@
 import { Download, FileSpreadsheet, RotateCcw, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BOOKS, DEFAULT_BOOK } from "../atlas/books";
+import { bookById } from "../atlas/books";
 import { useAtlas } from "../atlas/context";
 import { busyWindow, curveHeadline, leakWords, paceTrend, retentionCurve, stabilityBuckets } from "../lib/insight";
 import { go } from "../lib/router";
@@ -307,38 +307,19 @@ export function Me({ privateAvailable }: { privateAvailable: boolean }) {
           />
           <Field
             label="词书"
-            hint="换词书会切换整套图鉴与学习记录，各自独立；课本词书没有例句，所以只走「测验 · 打字 · 听写」三关。"
+            hint="词书切换在顶部导航栏「我的」右侧的「词书」下拉里；换书会整套图鉴与学习记录一起切换，各自独立。"
           >
-            <div className="book-shelf" role="radiogroup" aria-label="选择词书">
-              {BOOKS.map((b) => {
-                const on = (settings.book ?? DEFAULT_BOOK) === b.id;
-                return (
-                  <button
-                    key={b.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    className={`book-card ${on ? "is-on" : ""}`}
-                    onClick={() => {
-                      if (on) return;
-                      set({ book: b.id, startLevel: 0 });
-                      toast(`已切换到「${b.short}」词书，进度各自独立`);
-                    }}
-                  >
-                    <span className="book-seal" aria-hidden="true">
-                      {b.seal}
-                    </span>
-                    <span className="book-text">
-                      <b>{b.label}</b>
-                      <small>{b.note}</small>
-                      <em>
-                        {b.words.toLocaleString()} 词 · {b.stages} 关
-                      </em>
-                    </span>
-                    <span className="book-state">{on ? "在读" : "切换"}</span>
-                  </button>
-                );
-              })}
+            <div className="book-hint">
+              <span className="book-hint-seal" aria-hidden="true">{bookById(settings.book).seal}</span>
+              <span>
+                <b>{bookById(settings.book).label}</b>
+                <small>
+                  正在学这一本 · {bookById(settings.book).words.toLocaleString()} 词 · {bookById(settings.book).stages} 关
+                </small>
+              </span>
+              <a className="book-hint-btn" href="#/atlas">
+                去看图鉴
+              </a>
             </div>
           </Field>
           {privateAvailable && (

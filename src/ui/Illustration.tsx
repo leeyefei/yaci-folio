@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { InkArt } from "./InkArt";
 
 const HUES = ["#C4573A", "#7F9B77", "#D9A03A", "#5F7FA3", "#A86B8C", "#4E7C76"];
 
@@ -25,6 +26,7 @@ export function Illustration({
     setState("loading");
   }
   const showImg = src && state !== "error";
+  const hue = HUES[(((topic ?? 0) % HUES.length) + HUES.length) % HUES.length];
   return (
     <figure className={`illo ${showImg && state === "ok" ? "is-loaded" : ""} ${className}`}>
       {showImg ? (
@@ -38,7 +40,12 @@ export function Illustration({
           onError={() => setState("error")}
         />
       ) : (
-        <div className="plate" style={{ "--hue": HUES[(((topic ?? 0) % HUES.length) + HUES.length) % HUES.length], "--len": Math.max(4, word.length) } as React.CSSProperties} aria-hidden="true">
+        <div
+          className="plate is-ink"
+          style={{ "--hue": hue, "--len": Math.max(4, word.length) } as React.CSSProperties}
+          aria-hidden="true"
+        >
+          <InkArt word={word} hue={hue} />
           <span className="plate-initial">{word.slice(0, 1)}</span>
           <span className="plate-word">{word}</span>
           <i className="plate-rule" />

@@ -61,6 +61,36 @@ export const BOOKS: BookMeta[] = [
     words: 2708,
     stages: 3,
   },
+  {
+    id: "cet4",
+    label: "四级词汇（CET-4）",
+    short: "四级",
+    base: "/books/cet4",
+    note: "四级大纲 · 按 A—Z 排",
+    seal: "四",
+    words: 4075,
+    stages: 3,
+  },
+  {
+    id: "cet6",
+    label: "六级词汇（CET-6）",
+    short: "六级",
+    base: "/books/cet6",
+    note: "六级大纲 · 含四级基础词",
+    seal: "六",
+    words: 5339,
+    stages: 3,
+  },
+  {
+    id: "kaoyan",
+    label: "考研词汇（英语一）",
+    short: "考研",
+    base: "/books/kaoyan",
+    note: "考研英语一大纲",
+    seal: "研",
+    words: 5669,
+    stages: 3,
+  },
 ];
 
 export const DEFAULT_BOOK = BOOKS[0].id;

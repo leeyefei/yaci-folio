@@ -13,6 +13,7 @@ import { EntryView } from "./ui/EntryView";
 import { AmbienceController, AmbiencePicker } from "./ui/Ambience";
 import { Logo } from "./ui/Logo";
 import { Palette } from "./ui/Palette";
+import { BookMenu } from "./ui/BookMenu";
 import { Sheet } from "./ui/Sheet";
 import { Sponsor } from "./ui/Sponsor";
 import { hideSponsor, roundsDone, showSponsor, useSponsorOpen } from "./lib/sponsor";
@@ -155,6 +156,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
                 {label}
               </a>
             ))}
+            <BookMenu />
           </nav>
           <div className="topbar-tools">
             <button className="search-pill" onClick={() => setPalette(true)} aria-label="搜索单词">
@@ -233,6 +235,7 @@ function Shell({ privateAvailable }: { privateAvailable: boolean }) {
               <span>{label}</span>
             </a>
           ))}
+          <BookMenu variant="tab" />
         </nav>
       )}
 
