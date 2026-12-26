@@ -964,6 +964,47 @@ const M: Record<string, (c: Ctx) => ReactNode> = {
       <circle cx="0" cy="-12" r="1.4" fill="currentColor" stroke="none" />
     </>
   ),
+  /** 一卷摊开的文书：证据、摘要、判决、执照、报道这类「写在纸上」的词。 */
+  scroll: (c) => (
+    <>
+      <path d="M-11,-11 H9 V11 H-11 Z" fill={c.hue} fillOpacity="0.08" />
+      <path d="M-11,-11 C-14,-11 -14,-6 -11,-6 M9,-11 C12,-11 12,-6 9,-6" strokeOpacity="0.7" />
+      <path d="M-11,11 C-14,11 -14,6 -11,6 M9,11 C12,11 12,6 9,6" strokeOpacity="0.7" />
+      <path d="M-6,-5 H5 M-6,-1 H5 M-6,3 H2" strokeOpacity="0.85" />
+      <circle cx="6.4" cy="8" r="2.6" strokeOpacity="0.6" />
+      <path d="M5,8 l1.2,1.4 2,-2.6" strokeOpacity="0.6" />
+    </>
+  ),
+  /** 两个人握着手：合作、约定、联盟、答应。 */
+  handshake: (c) => (
+    <>
+      <circle cx="-10.6" cy="-7.4" r="3.2" />
+      <path d="M-15.4,13 C-15.4,2.4 -12.8,-1.6 -10.6,-1.6 C-9.2,-1.6 -8,-0.4 -7,1.2" />
+      <circle cx="10.6" cy="-7.4" r="3.2" />
+      <path d="M15.4,13 C15.4,2.4 12.8,-1.6 10.6,-1.6 C9.2,-1.6 8,-0.4 7,1.2" />
+      <path d="M-7,1.2 C-3.4,1.2 -2.6,3.6 0,3.6 C2.6,3.6 3.4,1.2 7,1.2" strokeOpacity="0.95" />
+      <path d="M0,3.6 v3.4" strokeOpacity="0.35" />
+      <circle cx="0" cy="3.4" r="1.5" fill={c.hue} fillOpacity="0.22" />
+      <path d="M-18,10 H-14 M14,10 H18" strokeOpacity="0.25" />
+    </>
+  ),
+  /** 一具梯子：阶段、等级、次序、逐步上升。 */
+  ladder: () => (
+    <>
+      <path d="M-6,14 L-3,-13 M6,14 L3,-13" />
+      <path d="M-4,-8 H4 M-4.6,-2.6 H4.6 M-5.2,3 H5.2 M-5.8,8.6 H5.8" strokeOpacity="0.8" />
+      <path d="M8,-6 l3,-3 M11,-9 h-3 M11,-9 v3" strokeOpacity="0.45" />
+    </>
+  ),
+  /** 一只铃：提醒、通知、宣布、警报。 */
+  bell: (c) => (
+    <>
+      <path d="M-7,4 C-7,-3 -4.6,-8 0,-8 C4.6,-8 7,-3 7,4 C7,6 8.4,7 8.4,8 H-8.4 C-8.4,7 -7,6 -7,4 Z" fill={c.hue} fillOpacity="0.1" />
+      <path d="M-2,10.4 C-1.2,12 1.2,12 2,10.4" />
+      <path d="M0,-10.6 V-8.4" strokeOpacity="0.6" />
+      <path d="M11,0 C12.4,1 12.4,3 11,4 M-11,0 C-12.4,1 -12.4,3 -11,4" strokeOpacity="0.4" />
+    </>
+  ),
   garden: (c) => (
     <>
       <path d="M-16,13 H16" strokeOpacity="0.4" />

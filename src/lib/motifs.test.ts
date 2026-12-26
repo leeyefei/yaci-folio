@@ -46,3 +46,24 @@ test("撒娇式长释义不会把次要义项当主语", () => {
   // want 的第一义是「需要」，不该被第三义「贫困」里的「困」带去 sleep
   assert.notEqual(matchMotif("n. 需要；缺乏；贫困；必需品", "want"), "sleep");
 });
+
+test("尾字白名单救回短复合词，但不放动物字进来", () => {
+  assert.equal(matchMotif("熬夜"), "night");
+  assert.equal(matchMotif("存钱，攒钱"), "coin");
+  assert.equal(matchMotif("北京烤鸭"), "eat");
+  // 蜗牛、河马这类不能因为尾字是动物就被当成那个动物
+  assert.notEqual(matchMotif("n. 蜗牛；迟钝的人"), "cow");
+  assert.notEqual(matchMotif("n. 河马"), "horse");
+});
+
+test("文书、约定、阶梯、铃各有专属图元", () => {
+  assert.equal(matchMotif("v. 揭露；暴露"), "scroll");
+  assert.equal(matchMotif("n. 联盟；社团"), "handshake");
+  assert.equal(matchMotif("n. 阶梯；途径"), "ladder");
+  assert.equal(matchMotif("n. 警报；闹钟"), "bell");
+});
+
+test("脾气不好不能配笑脸", () => {
+  assert.equal(matchMotif("adj. 脾气不好的；易怒的"), "sad");
+  assert.equal(matchMotif("v. 责备；归咎"), "sad");
+});
