@@ -3,8 +3,13 @@
 ; 免管理员权限：默认装到 %LOCALAPPDATA%\Programs\雅词Folio
 
 Unicode true
-SetCompressor /SOLID lzma
+; 关键：不要用 /SOLID。payload 约 1.2 GB 全是 webp/音频，
+; 整体固实压缩会让安装器启动时先把整块数据流式解压、校验一遍，
+; 表现就是“双击 exe 半天没反应”。改成按文件压缩：窗口秒开、逐文件推进度。
+SetCompressor lzma
 SetCompressorDictSize 64
+; 关掉启动时的全量 CRC 校验（默认 on 会先把 1 GB 数据读一遍）
+CRCCheck off
 
 !define APP_NAME "雅词Folio"
 !define APP_EXE "雅词Folio.exe"
