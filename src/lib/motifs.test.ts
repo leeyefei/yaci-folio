@@ -30,7 +30,7 @@ test("长关键词压过短关键词", () => {
 
 test("功能词按词形直接给出答案", () => {
   assert.equal(matchMotif("pron. 我", "me"), "person");
-  assert.equal(matchMotif("num. 五", "five"), "number");
+  assert.equal(matchMotif("num. 五", "five"), "count");
   assert.equal(matchMotif("adv. 然后；那时", "then"), "clock");
   assert.equal(matchMotif("prep. 在……上面", "on"), "arrow");
 });

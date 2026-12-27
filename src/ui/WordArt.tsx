@@ -36,6 +36,80 @@ type Ctx = { ink: string; hue: string };
 /* 图元：全部画在以原点为中心、约 ±20 的坐标系里                        */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* 点数卡：one…twenty 用十格阵，整十用「一束十」的计数棒              */
+/* ------------------------------------------------------------------ */
+
+const NUMERIC: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
+  eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60,
+  seventy: 70, eighty: 80, ninety: 90,
+  first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10,
+};
+
+function CountArt({ n, hue }: { n: number; hue: string }) {
+  if (!Number.isFinite(n) || n <= 0 || n > 90) return null;
+
+  // 1–20：十格阵，一个点一格，满十换下框
+  if (n <= 20) {
+    const groups = n <= 10 ? [n] : [10, n - 10];
+    return (
+      <>
+        {groups.map((count, gi) => {
+          const ox = groups.length === 1 ? 0 : gi === 0 ? -14.6 : 14.6;
+          return (
+            <g key={gi} transform={`translate(${ox} 0)`}>
+              <rect x={-13.4} y={-8.4} width={26.8} height={17.2} rx={2.6} strokeWidth="1.25" />
+              <path d="M-13.4,0.2 h26.8" strokeWidth="0.85" strokeOpacity="0.32" />
+              {Array.from({ length: 10 }).map((_, i) => {
+                const cx = -10.7 + (i % 5) * 5.35;
+                const cy = -4.2 + Math.floor(i / 5) * 8.4;
+                const on = i < count;
+                return (
+                  <circle
+                    key={i}
+                    cx={cx}
+                    cy={cy}
+                    r={1.7}
+                    fill={on ? hue : "none"}
+                    fillOpacity={on ? 0.85 : 0}
+                    strokeOpacity={on ? 0 : 0.26}
+                    strokeWidth="0.8"
+                  />
+                );
+              })}
+            </g>
+          );
+        })}
+      </>
+    );
+  }
+
+  // 30–90：一束＝十根，按束排列，数得出是几捆
+  const tens = Math.round(n / 10);
+  const perRow = tens <= 5 ? tens : Math.ceil(tens / 2);
+  const rows = Math.ceil(tens / perRow);
+  return (
+    <>
+      {Array.from({ length: tens }).map((_, i) => {
+        const row = Math.floor(i / perRow);
+        const col = i % perRow;
+        const inRow = Math.min(perRow, tens - row * perRow);
+        const cx = (col - (inRow - 1) / 2) * 9.6;
+        const cy = (row - (rows - 1) / 2) * 11.4;
+        return (
+          <g key={i} transform={`translate(${cx.toFixed(2)} ${cy.toFixed(2)})`}>
+            <rect x={-3.3} y={-4.4} width={6.6} height={8.8} rx={1.3} strokeWidth="1.05" />
+            <path d="M-3.3,-1.5 h6.6 M-3.3,1.5 h6.6" strokeWidth="0.75" strokeOpacity="0.5" />
+            <circle cx={0} cy={0} r={1.05} fill={hue} stroke="none" fillOpacity={0.78} />
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
 const M: Record<string, (c: Ctx) => ReactNode> = {
   person: (c) => (
     <>
@@ -1062,7 +1136,8 @@ export function WordArt({
   }));
   const uid = `w${(seed % 99991).toString(36)}`;
   const motif = pickMotif(word, zh);
-  const draw = M[motif];
+  const draw =
+    motif === "count" ? () => <CountArt n={NUMERIC[word.toLowerCase()] ?? 0} hue={hue} /> : M[motif];
   const tilt = (rand() - 0.5) * 6;
   const scale = 0.92 + rand() * 0.14;
 

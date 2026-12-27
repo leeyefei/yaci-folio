@@ -257,7 +257,10 @@ const GRAMMAR_WORDS = ["and", "or", "but", "so", "because", "though", "although"
 const WORD_MAP: Record<string, string> = {};
 for (const w of PRONOUN) WORD_MAP[w] = "person";
 for (const w of WH) WORD_MAP[w] = "question";
-for (const w of [...NUMBERS, ...TENS]) WORD_MAP[w] = "number";
+// 能数出具体个数的（one…twenty、整十、序数）走「点数卡」，其余数量词仍用数字符号牌
+const COUNTABLE = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+for (const w of COUNTABLE) WORD_MAP[w] = "count";
+for (const w of [...NUMBERS, ...TENS]) WORD_MAP[w] = WORD_MAP[w] ?? "number";
 for (const w of TIME_WORDS) WORD_MAP[w] = "clock";
 for (const w of SPACE_WORDS) WORD_MAP[w] = "arrow";
 for (const w of DEGREE_WORDS) WORD_MAP[w] = "scale";
